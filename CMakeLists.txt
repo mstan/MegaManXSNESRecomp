@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(MegaManXSNESRecomp VERSION 2.4.12 LANGUAGES C CXX)
+project(MegaManXSNESRecomp VERSION 2.4.13 LANGUAGES C CXX)
 # Host-native rendering is the default on every platform. Keep the reference
 # renderer available only through an explicit accuracy selection.
 set(_MMX_RASTER_IMPL_DEFAULT "NATIVE")
@@ -126,6 +126,7 @@ if(NOT CMAKE_CROSSCOMPILING)
         "${SNESRECOMP_ROOT}/runner/src/sha256.c"
         "${SNESRECOMP_ROOT}/runner/src/crc32.c"
         "${SNESRECOMP_ROOT}/runner/src/rom_patch.c")
+    target_link_libraries(mmx_project_zero_pack PRIVATE recomp-mod-core::core) # sha256.c
     target_include_directories(mmx_project_zero_pack PRIVATE
         src "${CMAKE_CURRENT_BINARY_DIR}" "${SNESRECOMP_ROOT}/runner/src")
     target_compile_features(mmx_project_zero_pack PRIVATE cxx_std_17)
@@ -309,6 +310,7 @@ if(BUILD_TESTING)
     set_tests_properties(mmx_msu1 PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/msu-test")
     add_executable(mmx_source_assets_test tests/mmx_source_assets_test.cpp src/mmx_source_assets.cpp
         ${SNESRECOMP_ROOT}/runner/src/sha256.c "${CMAKE_CURRENT_BINARY_DIR}/mmx_weapon_sources.h")
+    target_link_libraries(mmx_source_assets_test PRIVATE recomp-mod-core::core) # sha256.c
     target_include_directories(mmx_source_assets_test PRIVATE src ${CMAKE_CURRENT_BINARY_DIR} ${SNESRECOMP_ROOT}/runner/src)
     target_compile_features(mmx_source_assets_test PRIVATE cxx_std_17)
     add_executable(mmx_zero_test tests/mmx_zero_test.c src/mmx_zero.c src/mmx_armor.c)
