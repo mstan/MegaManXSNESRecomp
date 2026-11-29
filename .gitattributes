@@ -1,1 +1,3 @@
 android/gradlew.bat text eol=crlf
+# Shell scripts run under bash on Linux/macOS and inside AppRun.
+*.sh text eol=lf
