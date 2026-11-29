@@ -49,35 +49,10 @@ static RecompReturn mmx_lle_unwind_to(CpuState *cpu, uint16 addr16) {
       cpu, ((uint32)cpu->PB << 16) | (uint32)addr16);
 }
 
-static int mmx_hle_diag_enabled(void) {
-  static int s_init = 0;
-  static int s_enabled = 0;
-  if (!s_init) {
-    const char *v = getenv("MMX_RTL_DIAG");
-    s_enabled = (v && v[0] && v[0] != '0');
-    s_init = 1;
-  }
-  return s_enabled;
-}
-
 RecompReturn HleMmxYieldOneFrame(CpuState *cpu) {
   /* $00:8100: yield, wake next frame. */
   if (interp_bridge_in_lle_scheduler())
     return mmx_lle_unwind_to(cpu, 0x8100);
-  static int s_logged_bad_slot0_yield = 0;
-  if (mmx_hle_diag_enabled() &&
-      !s_logged_bad_slot0_yield && g_mmx_task_slot_x == 0 && cpu->D != 0) {
-    s_logged_bad_slot0_yield = 1;
-    fprintf(stderr,
-            "[mmx_yield_bad_state] frame=%d slot=0 A=$%04X X=$%04X Y=$%04X S=$%04X D=$%04X DB=$%02X PB=$%02X P=$%02X m=%u x=%u\n",
-            snes_frame_counter, cpu->A, cpu->X, cpu->Y, cpu->S, cpu->D,
-            cpu->DB, cpu->PB, cpu->P, cpu->m_flag, cpu->x_flag);
-    RecompStackDump();
-    fflush(stderr);
-#if SNESRECOMP_TRACE
-    g_stack_drift_tripwire.triggered = 1;
-#endif
-  }
   mmx_host_yield(1);
   /* On resume (next dispatch), fall through and return normally —
    * the caller (asm's JSR $8100) continues at the post-JSR site.

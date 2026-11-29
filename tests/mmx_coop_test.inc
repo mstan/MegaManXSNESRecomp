@@ -755,34 +755,34 @@ static void coop_keyboard_checks(const char *fixture) {
   }
   g_gamepad[0].joystick_id=1;g_gamepad[1].joystick_id=-1;
   g_config.player_src[0]=2;g_config.player_src[1]=1;
-  keys[SDL_SCANCODE_RIGHT]=1;PollKeyboardControls(keys);g_pad_buttons=SNES_PAD_LEFT;
+  keys[SDL_SCANCODE_RIGHT]=1;PollLocalControls(keys);g_pad_buttons=SNES_PAD_LEFT;
   check(g_input_state==(SNES_PAD_RIGHT<<12) && OverlayNavInputs()==(SNES_PAD_RIGHT<<12|SNES_PAD_LEFT),
       "keyboard P2 and gamepad P1 stay independent through desktop input routing");
   check(GetActiveControllers()==(3u<<30),"P2 keyboard marks the second controller present");
-  g_config.player_src[0]=1;g_config.player_src[1]=2;PollKeyboardControls(keys);
+  g_config.player_src[0]=1;g_config.player_src[1]=2;PollLocalControls(keys);
   check(g_input_state==SNES_PAD_RIGHT,"changing keyboard assignment clears the previous seat's held input");
-  g_config.player_src[0]=g_config.player_src[1]=0;PollKeyboardControls(keys);
+  g_config.player_src[0]=g_config.player_src[1]=0;PollLocalControls(keys);
   check(!g_input_state,"unassigned seats ignore keyboard bindings");
-  g_config.player_src[0]=g_config.player_src[1]=1;PollKeyboardControls(keys);
+  g_config.player_src[0]=g_config.player_src[1]=1;PollLocalControls(keys);
   check(g_input_state==(SNES_PAD_RIGHT<<12|SNES_PAD_RIGHT),"explicitly assigning both seats to keyboard preserves shared bindings");
   g_config.player_src[0]=2;g_config.player_src[1]=1;g_pad_buttons=0;memset(keys,0,sizeof(keys));
   MmxCoopDisable();check(RtlLoadSnapshot(fixture),"keyboard join fixture loads");
   check(MmxCoopEnable(0),"keyboard co-op enables");coop_frames(8,0,0);
   check(MmxCoopTransitionActive(),"P2 joins automatically with no keyboard press");
-  for(unsigned i=0;i<90;++i) {PollKeyboardControls(keys);frame(g_input_state);}
+  for(unsigned i=0;i<90;++i) {PollLocalControls(keys);frame(g_input_state);}
   MmxCoopState s=MmxCoopGetState();unsigned x=coop_x(&s.players[0]);
   check(s.players[1].status==MMX_COOP_ALIVE && !MmxCoopTransitionActive(),"keyboard join finishes");
   keys[SDL_SCANCODE_RSHIFT]=1;
-  for(unsigned i=0;i<89;++i) {PollKeyboardControls(keys);frame(g_input_state);}
+  for(unsigned i=0;i<89;++i) {PollLocalControls(keys);frame(g_input_state);}
   check(!MmxCoopTransitionActive(),"keyboard hold shorter than 1.5 seconds does not withdraw");
-  PollKeyboardControls(keys);frame(g_input_state);
+  PollLocalControls(keys);frame(g_input_state);
   check(MmxCoopTransitionActive(),"holding Right Shift for 90 frames starts P2 departure");
   keys[SDL_SCANCODE_RSHIFT]=0;
-  for(unsigned i=0;i<90;++i) {PollKeyboardControls(keys);frame(g_input_state);}
+  for(unsigned i=0;i<90;++i) {PollLocalControls(keys);frame(g_input_state);}
   s=MmxCoopGetState();
   check(s.players[1].status==MMX_COOP_ABSENT && coop_x(&s.players[0])==x,
       "keyboard withdrawal finishes without controlling P1");
-  keys[SDL_SCANCODE_RSHIFT]=1;PollKeyboardControls(keys);frame(g_input_state);
+  keys[SDL_SCANCODE_RSHIFT]=1;PollLocalControls(keys);frame(g_input_state);
   check(MmxCoopTransitionActive(),"P2 Right Shift rejoins through the real keyboard poll");
   MmxCoopDisable();puts("MMX CO-OP KEYBOARD ROUTING CHECKS PASSED");
 }
@@ -942,33 +942,13 @@ static void coop_launcher_checks(const char *root,const char *rom,const char *x3
       "private co-op catalog parses");
   const RecompLauncherCModProvider *p=snes_mod_runtime_launcher_provider_c();
   check(p && p->feature_enable && p->feature_resource_get,"real launcher feature provider exists");
-  const char *diagnostics="megaman-x.developer.coop-diagnostics";
-  check(!snes_mod_runtime_feature_enabled_c(diagnostics,"coop-diagnostics"),
-      "co-op diagnostic checkbox defaults off");
+  /* Gameplay Diagnostics keeps its historical ids so saved choices persist. */
+  const char *diagnostics="megaman-x.developer.tier2-diagnostics";
+  check(snes_mod_runtime_feature_enabled_c(diagnostics,"tier2-diagnostics"),
+      "Gameplay Diagnostics recording defaults on");
   check(p->feature_enable(p->ctx,"megaman-x.coop","coop",1),"launcher enables co-op");
   check(p->feature_resource_set_path(p->ctx,"megaman-x.coop","coop","x3-rom",x3),
       "launcher accepts original X3 ROM");
-  if(getenv("MMX_COOP_DIAGNOSTICS_MOD_TEST")) {
-    check(p->commit(p->ctx,rom),"ordinary co-op plan commits");
-    snes_mod_runtime_activate_plugins_c();
-    check(!MmxCoopDiagnosticsEnabled(),"ordinary co-op leaves diagnostics off");
-    check(p->feature_enable(p->ctx,diagnostics,"coop-diagnostics",1) && p->commit(p->ctx,rom),
-        "launcher ticks and commits diagnostic checkbox");
-    snes_mod_runtime_activate_plugins_c();
-    check(MmxCoopDiagnosticsEnabled(),"checkbox activates trusted co-op logger");
-    const char *fixture=getenv("MMX_ZERO_TEST_FIXTURE");
-    check(fixture && RtlLoadSnapshot(fixture),"diagnostic check loads copied private fixture");
-    coop_frames(8,0,0);
-    check(p->feature_enable(p->ctx,diagnostics,"coop-diagnostics",0) && p->commit(p->ctx,rom),
-        "launcher unticks and commits diagnostic checkbox");
-    snes_mod_runtime_activate_plugins_c();
-    check(!MmxCoopDiagnosticsEnabled(),"unticking flushes and disables co-op logger");
-    check(snes_mod_runtime_initialize_c(root,"megaman-x-us",
-        "b8f70a6e7fb93819f79693578887e2c11e196bdf1ac6ddc7cb924b1ad0be2d32") &&
-        !snes_mod_runtime_feature_enabled_c(diagnostics,"coop-diagnostics"),
-        "diagnostic checkbox selection persists after catalog reload");
-    puts("MMX CO-OP DIAGNOSTIC MOD CHECKS PASSED");return;
-  }
   const char *packages[]={"megaman-x.coop","megaman-x.character.zero","megaman-x.weapons.x3"};
   const char *features[]={"coop","zero","weapons"};
   for(unsigned i=0;i<3;++i) {
@@ -1066,20 +1046,20 @@ static void coop_launcher_checks(const char *root,const char *rom,const char *x3
       "restore the ordinary co-op plan");
   snes_mod_runtime_activate_plugins_c();
   check(MmxCoopEnabled() && !MmxSaberEnabled(),"ordinary co-op is Saber-free again");
-  check(!MmxCoopDiagnosticsEnabled(),"ordinary co-op leaves diagnostics off");
-  check(p->feature_enable(p->ctx,diagnostics,"coop-diagnostics",1) && p->commit(p->ctx,rom),
-      "launcher ticks and commits diagnostic checkbox");
+  /* The visible switch drives the shared recorder (MMX_REPLAY_RECORD unset). */
+  check(SnesReplaySessionDiagnosticsEnabled(),"Gameplay Diagnostics records by default");
+  check(p->feature_enable(p->ctx,diagnostics,"tier2-diagnostics",0) && p->commit(p->ctx,rom),
+      "launcher unticks and commits Gameplay Diagnostics");
   snes_mod_runtime_activate_plugins_c();
-  check(MmxCoopDiagnosticsEnabled(),"checkbox activates trusted co-op logger");
-  const char *fixture=getenv("MMX_ZERO_TEST_FIXTURE");
-  if(fixture) {
-    check(RtlLoadSnapshot(fixture),"diagnostic check loads copied private fixture");
-    coop_frames(8,0,0);
-  }
-  check(p->feature_enable(p->ctx,diagnostics,"coop-diagnostics",0) && p->commit(p->ctx,rom),
-      "launcher unticks and commits diagnostic checkbox");
+  check(!SnesReplaySessionDiagnosticsEnabled(),"unticking stops Gameplay Diagnostics recording");
+  check(snes_mod_runtime_initialize_c(root,"megaman-x-us",
+      "b8f70a6e7fb93819f79693578887e2c11e196bdf1ac6ddc7cb924b1ad0be2d32") &&
+      !snes_mod_runtime_feature_enabled_c(diagnostics,"tier2-diagnostics"),
+      "the saved Gameplay Diagnostics choice persists after catalog reload");
+  check(p->feature_enable(p->ctx,diagnostics,"tier2-diagnostics",1) && p->commit(p->ctx,rom),
+      "launcher re-enables Gameplay Diagnostics");
   snes_mod_runtime_activate_plugins_c();
-  check(!MmxCoopDiagnosticsEnabled(),"unticking flushes and disables co-op logger");
+  check(SnesReplaySessionDiagnosticsEnabled(),"re-enabling resumes Gameplay Diagnostics recording");
   /* Developer hitbox overlay: presentation only, so a granted match leaves it
    * out of the set peers compare; ungranted it is reported, never hidden. */
   const char *overlay="megaman-x.developer.hitbox-overlay";

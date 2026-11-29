@@ -94,10 +94,6 @@ bool MmxCoopValidState(const MmxCoopState *state);
 void MmxCoopSetState(const MmxCoopState *state);
 void MmxCoopInitialize(uint8_t ram[0x20000]);
 void MmxCoopCapture(uint8_t ram[0x20000]);
-/* Developer mod opt-in; host-only logging, outside save/netplay state. */
-bool MmxCoopDiagnosticsEnabled(void);
-void MmxCoopSetDiagnosticsEnabled(bool active);
-void MmxCoopDiagnosticFrame(const uint8_t ram[0x20000]);
 bool MmxCoopSelect(uint8_t ram[0x20000], unsigned player);
 void MmxCoopPoll(uint16_t p1, uint16_t p2);
 void MmxCoopApplyInput(uint8_t ram[0x20000]);
@@ -117,5 +113,3 @@ void MmxCoopSyncPriority(uint8_t *ram);
 /* Rush's end-of-frame recovery for a hurt reaction interrupted by a refill
  * or another player action. Includes the live body in solo mode. */
 void MmxCoopResumeHurtTimers(uint8_t *ram);
-/* End-of-frame hook for --coop-trace; no effect unless tracing. */
-void MmxCoopTraceFrame(const uint8_t ram[0x20000]);

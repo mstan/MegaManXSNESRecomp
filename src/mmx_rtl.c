@@ -8,8 +8,6 @@
 #include "mmx_weapon_combat.h"
 #include "mmx_coop.h"
 #include "mmx_knc_bugfix.h"
-#include "mmx_coop_trace.h"
-#include "mmx_replay.h"
 #include "mmx_msu1.h"
 #include "mmx_coop_view.h"
 #include "mmx_boss_rush.h"
@@ -158,8 +156,6 @@ jmp_buf g_mmx_task_jmp;             /* legacy — kept for build compat */
 uint8_t g_mmx_task_slot_x;
 uint8_t g_mmx_task_yield_countdown;
 
-static int mmx_rtl_diag_enabled(void);
-
 /* Dispatch a cooperative task by its 16-bit entry PC (from RAM $0032+slot).
  * The optional HLE scheduler uses the same authoritative runtime dispatch as
  * LLE for both ROM variants. An exact AOT body is an optimization; an absent
@@ -256,17 +252,6 @@ static uint8_t s_ws_spawn_cursor_stage = 0xff;
  * clear it before calling mmx_host_yield. */
 uint8_t g_yield_captures_resume = 1;
 
-static int mmx_rtl_diag_enabled(void) {
-  static int s_init = 0;
-  static int s_enabled = 0;
-  if (!s_init) {
-    const char *v = getenv("MMX_RTL_DIAG");
-    s_enabled = (v && v[0] && v[0] != '0');
-    s_init = 1;
-  }
-  return s_enabled;
-}
-
 static inline uint16_t mmx_slot_handler_from_ram(uint8_t x) {
     return (uint16_t)g_ram[(0x32 + x) & 0xFFFF]
          | ((uint16_t)g_ram[(0x33 + x) & 0xFFFF] << 8);
@@ -332,32 +317,9 @@ static void CALLBACK mmx_fiber_entry(void *param) {
    * to the scheduler); when it ultimately RTSes here, the task is
    * done and the slot becomes empty. */
   g_mmx_task_slot_x = (uint8_t)(slot_idx << 4);
-  RecompReturn task_return=mmx_dispatch_task_pc(&g_cpu, pc);
-  /* Body returned: task is finished. Diagnostic: log the death so we
-   * can correlate which task PC died at which frame and what the last
-   * recompiled function on the stack was. Freeze both rings ONCE for
-   * slot 0 so we can inspect the call path leading up to Task0's
-   * unexpected return — the trace freeze is auto-triggered via the
-   * stack-drift mechanism (which also freezes cpu_trace via
-   * capture()'s check). */
-  if (mmx_rtl_diag_enabled()) {
-    fprintf(stderr, "[fiber_die] frame=%d slot=%u pc=$%04X return=%d last_func=%s A=$%04X X=$%04X Y=$%04X S=$%04X D=$%04X DB=$%02X PB=$%02X m=%d x=%d\n",
-            snes_frame_counter, slot_idx, pc, (int)task_return,
-            g_last_recomp_func ? g_last_recomp_func : "?",
-            g_cpu.A, g_cpu.X, g_cpu.Y, g_cpu.S, g_cpu.D,
-            g_cpu.DB, g_cpu.PB, g_cpu.m_flag, g_cpu.x_flag);
-    fflush(stderr);
-  }
-#if SNESRECOMP_TRACE
-  if (mmx_rtl_diag_enabled() && slot_idx == 0 && !g_stack_drift_tripwire.triggered) {
-    g_stack_drift_tripwire.triggered = 1;  /* freezes cpu_trace */
-    g_boundary_frozen = 1;                 /* freezes boundary ring */
-    fprintf(stderr, "[fiber_die] froze rings for inspection\n");
-    fflush(stderr);
-  }
-#endif
-  /* Mark slot empty, then bounce back to the scheduler. The scheduler
-   * will see g_slot_done and destroy the fiber. */
+  (void)mmx_dispatch_task_pc(&g_cpu, pc);
+  /* Body returned: the task is finished. Mark the slot empty, then bounce
+   * back to the scheduler, which sees g_slot_done and destroys the fiber. */
   mmx_finish_current_task();
 }
 
@@ -376,19 +338,9 @@ static void CALLBACK mmx_fiber_resume_entry(void *param) {
   MmxSlotResume r = g_slot_resume[slot_idx];   /* copy: live struct keeps updating */
   g_slot_resume_pending[slot_idx] = 0;
   g_mmx_task_slot_x = (uint8_t)(slot_idx << 4);
-  if (mmx_rtl_diag_enabled()) {
-    fprintf(stderr, "[fiber_resume] frame=%d slot=%u pc=$%02X:%04X base_s=$%04X S=$%04X\n",
-            snes_frame_counter, slot_idx, r.pb, r.pc, r.base_s, g_cpu.S);
-    fflush(stderr);
-  }
   static const uint32_t k_stop_pcs[] = { 0x0080F8u, 0x0080E6u, 0x008099u };
-  int ok = interp_bridge_resume_task(&g_cpu,
-                                     ((uint32_t)r.pb << 16) | r.pc,
-                                     r.base_s, k_stop_pcs, 3);
-  if (!ok && mmx_rtl_diag_enabled()) {
-    fprintf(stderr, "[fiber_resume] slot=%u interp BAIL (step cap)\n", slot_idx);
-    fflush(stderr);
-  }
+  (void)interp_bridge_resume_task(&g_cpu, ((uint32_t)r.pb << 16) | r.pc,
+                                  r.base_s, k_stop_pcs, 3);
   /* Task frame ended (top-level RTS, stop-PC HLE, or contained bail):
    * same epilogue as mmx_fiber_entry. */
   mmx_finish_current_task();
@@ -424,29 +376,6 @@ void mmx_host_yield(uint8_t countdown) {
     g_slot_resume[slot_idx].valid = 0;
   }
   g_yield_captures_resume = 1;
-#if SNESRECOMP_TRACE
-  /* DIAG: track slot-0 yield-time cpu->S across frames. A persistent
-   * downward drift = a per-frame stack leak in slot-0's foreground run
-   * (the in-stage heavy-load softlock root). Freeze the boundary ring at
-   * the first CLEAN drift onset (S still high in page 1) so the leaking
-   * frame's complete events are captured for offline analysis. */
-  if (slot_idx == 0 && mmx_rtl_diag_enabled()) {
-    static uint16_t s_prev_s0 = 0; static int s_prev_frame = -1;
-    if (s_prev_frame >= 0 && g_cpu.S != s_prev_s0) {
-      int dd = (int)g_cpu.S - (int)s_prev_s0;
-      fprintf(stderr, "[s0drift] frame=%d S=$%04X prevS=$%04X d=%+d\n",
-              snes_frame_counter, g_cpu.S, s_prev_s0, dd);
-      fflush(stderr);
-      if (dd < 0 && g_cpu.S > 0x0150 && !g_boundary_frozen) {
-        g_boundary_frozen = 1;
-        fprintf(stderr, "[s0drift] froze boundary ring at clean drift onset (frame %d)\n",
-                snes_frame_counter);
-        fflush(stderr);
-      }
-    }
-    s_prev_s0 = g_cpu.S; s_prev_frame = snes_frame_counter;
-  }
-#endif
   interp_bridge_with_host_context(&g_cpu,mmx_switch_to_scheduler,g_scheduler_fiber);
   /* Resume: restore the full CpuState for this slot. */
   mmx_restore_cpu(&g_cpu, &g_slot_saved_state[slot_idx]);
@@ -728,7 +657,6 @@ void MmxStateLoadExtra(struct SaveLoadInfo *sli, uint32_t version) {
 static bool s_ws_recover_armor;
 static int MmxWsMargin(void);
 void MmxOnStateLoaded(uint32_t version) {
-  MmxReplayStateLoaded();
   MmxRendererReset();
   if(g_load_chunk_ok && g_load_complete) MmxBossRushSetState(&g_load_rush);
   else MmxBossRushReset();
@@ -767,7 +695,6 @@ void MmxOnStateLoaded(uint32_t version) {
   else MmxCoopReset();
   MmxCoopViewsSetWorldState(&g_load_views);
   MmxCoopViewsSetBoundsState(&g_load_view_bounds);
-  MmxCoopTraceStateLoaded();
   if (version < 5 || !g_load_chunk_ok) {
     /* Legacy v4 save: no chunk, no rebuild — preserve the historical
      * behavior exactly (live fibers limp along; loads are only reliable
@@ -809,12 +736,6 @@ void MmxOnStateLoaded(uint32_t version) {
   mmx_restore_cpu(&g_cpu, &c->main_cpu);
   g_current_slot_idx = 0xFF;
   if (complete) RtlApplyExecutionState();
-  if (mmx_rtl_diag_enabled()) fprintf(stderr, "[mmx_state] v%u state loaded: fibers rebuilt (%d resume-pending)\n",
-          version,
-          (int)(g_slot_resume_pending[0] + g_slot_resume_pending[1] +
-                g_slot_resume_pending[2] + g_slot_resume_pending[3] +
-                g_slot_resume_pending[4] + g_slot_resume_pending[5] +
-                g_slot_resume_pending[6]));
 }
 
 void MmxSchedulerTick(void) {
@@ -829,20 +750,6 @@ void MmxSchedulerTick(void) {
   }
   /* NMI handler has already run; $0B9D is $FF. Bump frame counter. */
   ++(*(uint8_t*)(g_ram + 0x0B9B));
-  static uint32_t s_tick_n = 0;
-  bool dbg = mmx_rtl_diag_enabled() && (s_tick_n < 8);
-  if (dbg) {
-    fprintf(stderr, "[tick %u] slots: ", s_tick_n);
-    for (uint8_t x = 0x00; x < 0x70; x += 0x10) {
-      uint8_t st = g_ram[(0x30 + x) & 0xFFFF];
-      uint8_t cd = g_ram[(0x31 + x) & 0xFFFF];
-      uint16_t pc = g_ram[(0x32 + x) & 0xFFFF] | ((uint16_t)g_ram[(0x33 + x) & 0xFFFF] << 8);
-      fprintf(stderr, "s%u(st=%u cd=%u pc=$%04X%s) ", x >> 4, st, cd, pc,
-              g_slot_fiber[x >> 4] ? "*" : "");
-    }
-    fprintf(stderr, "\n");
-  }
-  s_tick_n++;
   /* Ack-clear the NMI handshake flag BEFORE dispatching tasks, modeling
    * the asm scheduler's `STZ $0B9D` at $00:80C6 which clears it early so
    * the bulk of each frame's task work runs with $0B9D==0.
@@ -919,11 +826,6 @@ void MmxSchedulerTick(void) {
       if (handler == 0) {
         handler = mmx_slot_handler_from_ram(x);
         g_slot_fiber_pc[slot_idx] = handler;
-        if (mmx_rtl_diag_enabled()) {
-          fprintf(stderr, "[mmx_sched] slot=%u state=$%02X missing cached handler; using ram pc=$%04X\n",
-                  slot_idx, state, handler);
-          fflush(stderr);
-        }
       }
       /* 1 MiB stack per fiber — recomp'd bodies can recurse deeply. A slot
        * flagged resume-pending (by the state-load hook) gets the interp
@@ -938,15 +840,6 @@ void MmxSchedulerTick(void) {
                 slot_idx, GetLastError());
         abort();
       }
-      if (mmx_rtl_diag_enabled()) {
-        fprintf(stderr, "[fiber_new] frame=%d slot=%u pc=$%04X%s\n",
-                snes_frame_counter, slot_idx, handler,
-                resuming ? " (RESUME)" : "");
-        fflush(stderr);
-      }
-    } else {
-      if (dbg) fprintf(stderr, "  -> RESUME slot=%u pc=$%04X\n",
-                       slot_idx, handler);
     }
     g_ram[(0x30 + x) & 0xFFFF] = 0x03;  /* mark running */
     g_ram[0x00A0] = x;
@@ -978,10 +871,6 @@ void MmxSchedulerTick(void) {
       g_slot_resume[slot_idx].valid = 0;
       g_slot_resume_pending[slot_idx] = 0;
       g_ram[(0x30 + x) & 0xFFFF] = 0x00;
-      if (dbg) fprintf(stderr, "  <- slot=%u DONE\n", slot_idx);
-    } else {
-      if (dbg) fprintf(stderr, "  <- slot=%u yielded cd=%u\n",
-                       slot_idx, g_slot_yield_cd[slot_idx]);
     }
     g_slot_prev_state[slot_idx] = g_ram[(0x30 + x) & 0xFFFF];
   }
@@ -1121,62 +1010,6 @@ void RunOneFrameOfGame(void) {
   // (RDNMI) returns bit 7 = 1, matching real hardware. snes_readReg
   // clears the latch on read.
   if (g_first_frame_done) {
-    static int s_diag_frames = 0;
-    if (mmx_rtl_diag_enabled() && s_diag_frames < 5) {
-      fprintf(stderr, "  [pre-NMI ] slot0 state=$%02X cd=$%02X pc=$%02X%02X\n",
-              g_ram[0x30], g_ram[0x31], g_ram[0x33], g_ram[0x32]);
-    }
-#if SNESRECOMP_TRACE
-    /* OAM-dropout detector (task #7): count on-screen sprites in the OAM
-     * shadow ($0700 low table; Y is byte 1 of each 4-byte entry, off-screen
-     * park = $E0). The transient dropout = sustained gameplay -> sudden
-     * collapse to ~0 -> RECOVERY within a few frames. That recovery is what
-     * distinguishes it from a scene transition (which stays low / changes
-     * scene). Freeze the boundary ring only on a confirmed transient
-     * collapse-then-recover, so the object-engine perturbation that built the
-     * empty OAM (a frame or two before the collapse) is captured. */
-    if (mmx_rtl_diag_enabled() && !g_boundary_frozen && snes_frame_counter > 1500) {
-      static int s_prev = -1;       /* on-screen count last frame */
-      static int s_drop_frame = -1; /* frame the collapse began (-1 = idle) */
-      static int s_drop_prev = 0;   /* on-screen count just before collapse */
-      int onscreen = 0;
-      for (int i = 0; i < 128; i++)
-        if (g_ram[(0x0700 + i * 4 + 1) & 0x1FFFF] < 0xE0) onscreen++;
-      /* Snapshot the OAM-build gate vars so we can diff dropout vs normal:
-       * $1F11 = OAM-build mode (JMP ($D7D8,X) index), $0BCF = build flag,
-       * $1F9A = sprite limit, $E4/$E5 = build counters. */
-      #define OAMDBG_VARS snes_frame_counter, onscreen, \
-        g_ram[0x1F11], g_ram[0x0BCF], g_ram[0x1F9A], g_ram[0x00E4], g_ram[0x00E5]
-      if (s_drop_frame < 0) {
-        if (s_prev >= 70 && s_prev <= 128 && onscreen <= 8) {
-          s_drop_frame = snes_frame_counter; s_drop_prev = s_prev;
-          fprintf(stderr, "[oamvar] PRE  f=%d on=%d 1F11=%02X 0BCF=%02X 1F9A=%02X E4=%02X E5=%02X\n", OAMDBG_VARS);
-          /* Dump the 128 OAM Y bytes so we see WHICH slots parked (X/HUD-
-           * specific = low slots vs pool-overflow = high slots). */
-          fprintf(stderr, "[oamY] DROP f=%d:", snes_frame_counter);
-          for (int i = 0; i < 128; i++)
-            fprintf(stderr, "%02X", g_ram[(0x0700 + i * 4 + 1) & 0x1FFFF]);
-          fprintf(stderr, "\n");
-          fflush(stderr);
-        }
-      } else if (onscreen >= 12) {
-        fprintf(stderr, "[oamY] REC  f=%d:", snes_frame_counter);
-        for (int i = 0; i < 128; i++)
-          fprintf(stderr, "%02X", g_ram[(0x0700 + i * 4 + 1) & 0x1FFFF]);
-        fprintf(stderr, "\n");
-        fprintf(stderr, "[oamvar] REC  f=%d on=%d 1F11=%02X 0BCF=%02X 1F9A=%02X E4=%02X E5=%02X\n", OAMDBG_VARS);
-        fprintf(stderr, "[oamdrop] TRANSIENT collapse@%d (%d->~0) recovered@%d ; froze ring\n",
-                s_drop_frame, s_drop_prev, snes_frame_counter);
-        fflush(stderr);
-        g_boundary_frozen = 1;
-      } else {
-        fprintf(stderr, "[oamvar] DROP f=%d on=%d 1F11=%02X 0BCF=%02X 1F9A=%02X E4=%02X E5=%02X\n", OAMDBG_VARS);
-        fflush(stderr);
-        if (snes_frame_counter - s_drop_frame > 12) s_drop_frame = -1;
-      }
-      s_prev = onscreen;
-    }
-#endif
     g_snes->inNmi = true;
     /* Option-1 cpu->S ABI: model the hardware NMI-entry push so the
      * handler's RTI has a frame to pop (paired with cpu_state.h's RTI
@@ -1184,11 +1017,6 @@ void RunOneFrameOfGame(void) {
     cpu_push_interrupt_frame(&g_cpu);
     I_NMI(&g_cpu);
     cpu_trace_px_breadcrumb(&g_cpu, 0x2001, "after_I_NMI");
-    if (mmx_rtl_diag_enabled() && s_diag_frames < 5) {
-      fprintf(stderr, "  [post-NMI] slot0 state=$%02X cd=$%02X pc=$%02X%02X\n",
-              g_ram[0x30], g_ram[0x31], g_ram[0x33], g_ram[0x32]);
-      s_diag_frames++;
-    }
   }
   cpu_trace_px_breadcrumb(&g_cpu, 0x2002, "before_Internal");
   if(MmxArmorEnabled()) {
@@ -1207,9 +1035,7 @@ void RunOneFrameOfGame(void) {
   MmxKncBugfixTick(g_ram,RtlGetPadState(0),RtlGetPadState(1));
   if (MmxCoopEnabled()) MmxCoopPoll(RtlGetPadState(0), RtlGetPadState(1));
   else if (MmxZeroSwapTick(g_ram)) return;
-  if (MmxCoopEnabled() ? MmxCoopFrameTick(g_ram) : MmxWeaponsFrameTick(g_ram)) {
-    MmxCoopDiagnosticFrame(g_ram);return;
-  }
+  if (MmxCoopEnabled() ? MmxCoopFrameTick(g_ram) : MmxWeaponsFrameTick(g_ram)) return;
   if (s_ws_recover_armor) {
     if (!g_mmx_custom_renderer || !MmxWidePolicy_PrematureRideArmor(g_ram) ||
         MmxWidePolicy_RecoverRideArmor(g_ram, MmxWsMargin())) s_ws_recover_armor = false;
@@ -1245,13 +1071,11 @@ void RunOneFrameOfGame(void) {
   MmxCoopSyncPriority(g_ram);
   MmxCoopCapture(g_ram);
   MmxBossRushAfterFrame(g_ram);
-  MmxCoopTraceFrame(g_ram);
   /* Out of play (death, level setup, arrival) the widened spawn cursor is
    * stale; drop it even when no scan runs before play resumes. */
   if (!MmxWidePolicy_WideSpawnCursorPersists(g_ram))
     s_ws_spawn_cursor.valid = false;
   g_first_frame_done = true;
-  MmxCoopDiagnosticFrame(g_ram);
 }
 
 /* ------------------------------------------------------------------ */

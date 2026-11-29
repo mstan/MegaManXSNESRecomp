@@ -62,7 +62,7 @@ No save state is loaded on return or on a normal relaunch.
 
 ## Diagnostics
 
-Enabling the **Tier 2 diagnostics** mod (Developer group) also turns on
+The **Gameplay Diagnostics** mod (Diagnostics group, on by default) also turns on
 snesrecomp's netplay diagnostics (`SNES_NET_DIAG`, see snesrecomp
 `docs/RECOMP_NET.md`). Each match writes `saves/netplay/net_diag.jsonl`: a
 summary line with the transport, lobby, ICE state and NAT path (`host`, `stun`,

@@ -124,6 +124,8 @@ view changes when the capsule object is created.
 
 ## What the next trace will show
 
+> Retired 2026-11-28: the co-op CSV/event logger (`mmx_coop_trace.c`, `--coop-trace`, `MMX_COOP_TRACE`, the Co-op physics diagnostics mod and `tools/coop_replay_from_csv.py`) was removed in favour of the shared Gameplay Diagnostics replay session. The notes below are kept as history.
+
 The Co-op physics diagnostics mod now adds to `logs/coop-physics-*.csv`:
 
 - `upgrades`: `$1F99` on every row (answers the capsule question).

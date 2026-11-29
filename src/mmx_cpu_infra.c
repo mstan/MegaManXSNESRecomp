@@ -1,12 +1,12 @@
 #include "common_cpu_infra.h"
 #include "mmx_rtl.h"
-#include "mmx_replay.h"
+#include "diagnostics/replay_session.h"
 #include "mmx_coop_view.h"
 
 static void MmxFrameEnd(void) {
   MmxCoopState coop=MmxCoopGetState();
   MmxCoopViewsEndFrame(g_ram,&coop);
-  MmxReplayEnd();
+  SnesReplaySessionEnd();
 }
 
 /* MMX_VARIANT_JP is a per-target compile-def (RockmanXSNESRecomp sets =1;
@@ -25,7 +25,6 @@ const RtlGameInfo kMmxGameInfo = {
 #else
   .title = "mmx",
 #endif
-  .initialize = &MmxReplayRomLoaded,
   .run_frame = &RunOneFrameOfGame,
   .draw_ppu_frame = &MmxDrawPpuFrame,
   .save_name_prefix = "save",
@@ -35,6 +34,6 @@ const RtlGameInfo kMmxGameInfo = {
   .state_load_extra = &MmxStateLoadExtra,
   .on_state_loaded = &MmxOnStateLoaded,
   .hardware_reset = &MmxOnHardwareReset,
-  .frame_begin = &MmxReplayBegin,
+  .frame_begin = &SnesReplaySessionBegin,
   .frame_end = &MmxFrameEnd,
 };

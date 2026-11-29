@@ -556,33 +556,6 @@ void MmxRendererLatchSprites(void) {
   memcpy(expanded_latched, expanded_building, expanded_building_count * sizeof(Piece));
   expanded_building_count = 0; observed_lists = false; current_object = 0;
 }
-static void trace_objects(const uint8_t *ram) {
-  static FILE *log;
-  static bool checked;
-  static unsigned tick, previous[16];
-  ++tick;
-  if (!checked) {
-    checked = true;
-    const char *path = getenv("MMX_RENDER_OBJECT_TRACE");
-    if (path && *path) log = fopen(path, "w");
-    if (log) fputs("frame,object,state,camera,player_x,enemy_x,enemy_y,pieces,stage,id,health,player_y\n", log);
-  }
-  unsigned stage = ram[0x1f7a];
-  if (!log) return;
-  for (unsigned i = 0; i < 16; ++i) {
-    unsigned d = i == 15 ? 0xe18 : 0xe68 + i * 64;
-    bool selected = i == 15 ? stage == 8 :
-        MmxWidePolicy_IsBossEncounter(ram[d + 10]) ||
-        (stage == 8 && ram[d + 10] == 0x36) || (stage == 6 && ram[d + 10] == 0x37);
-    unsigned state = ram[d] && selected ? ram[d + 1] + 1u : 0;
-    if (state == previous[i] && (!state || (tick & 15))) continue;
-    previous[i] = state;
-    fprintf(log, "%u,%04x,%d,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", tick, d, (int)state - 1,
-        word(ram, 0x1e4d), word(ram, 0xbad), word(ram, d + 5), word(ram, d + 8), latched_count,
-        stage, ram[d + 10], ram[d + 0x27], word(ram, 0xbb0));
-    fflush(log);
-  }
-}
 void MmxRendererBeginFrame(const uint8_t ram[0x20000]) {
   MmxRenderPlayerOverlay overlay;
   MmxRenderWorldSprite world_sprites[MAX_WORLD_SPRITES];
@@ -626,7 +599,6 @@ void MmxRendererBeginFrame(const uint8_t ram[0x20000]) {
   if (debug_rect_count)
     memcpy(frame_debug_rects, debug_rects,
            debug_rect_count * sizeof(*frame_debug_rects));
-  trace_objects(ram);
   frame.valid = false; frame.captured = 0;
   hardware_vram_tracking = false;
   capture_failed = !SnesRasterSnapshotBegin(&vram_snapshots, 0x10000, 224);

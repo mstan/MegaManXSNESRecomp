@@ -1,9 +1,11 @@
 format_version = 1
+# The package and feature ids predate the shared Gameplay Diagnostics recorder;
+# they are kept so every player's saved on/off choice still applies.
 id = "megaman-x.developer.tier2-diagnostics"
 version = "1.0.0"
-name = "Crash diagnostics and replay"
+name = "Gameplay Diagnostics"
 author = "mstan"
-description = "Record gameplay inputs and checkpoints to help diagnose crashes and other problems."
+description = "Record gameplay inputs and replay checkpoints locally so a crash, freeze or gameplay problem can be reproduced. Netplay sessions also log connection diagnostics."
 license = "MIT"
 resolver = "declarative"
 save_compatibility = "shared"
@@ -14,8 +16,8 @@ rom_sha256 = "b8f70a6e7fb93819f79693578887e2c11e196bdf1ac6ddc7cb924b1ad0be2d32"
 
 [[feature]]
 id = "tier2-diagnostics"
-name = "Crash diagnostics and replay"
-description = "Record gameplay inputs and checkpoints independently of presentation mods. Turn this off to stop automatic recordings; your choice is remembered."
+name = "Gameplay Diagnostics"
+description = "Records to logs/mmx-replay-* beside the game. Enabled by default; your choice is remembered. After a problem, quit normally and zip every logs/mmx-replay-* file of that session. Disable run-ahead while recording."
 group = "Diagnostics"
 default_enabled = true
 

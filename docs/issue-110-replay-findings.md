@@ -75,7 +75,7 @@ of hexadecimal, 12-bit player inputs per line, in recorded execution order.
 The fixtures are never committed. `MMX_ZERO_TEST_CAPTURE` optionally writes
 both peer views after each region/wrap regression.
 
-For unchanged recordings, use `tools/replay_diagnostic.py` with the game's ROM
+For unchanged recordings, use `snesrecomp/tools/replay_diagnostic.py` with the game's ROM
 and the recorded shared X3 source. The helper restores recorded active lobby
 options even if offline preferences differ. A checkpoint mismatch after a
 gameplay fix must remain a reported divergence; it is not a passing replay.

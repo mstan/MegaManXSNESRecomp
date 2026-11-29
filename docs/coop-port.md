@@ -388,12 +388,14 @@ compatibility.
 
 ## Replaying a netplay log
 
-A netplay session's `logs/coop-netplay-*.csv` records the input both seats
-consumed on every tick from power-on. The simulation is deterministic, so
-those inputs reproduce the session headlessly:
+> Retired 2026-11-28: the `logs/coop-netplay-*.csv` logger and its
+> `tools/coop_replay_from_csv.py` converter were removed. Each player's
+> Gameplay Diagnostics recording (`logs/mmx-replay-*`, default on) keeps every
+> executed input, rollback corrections included, with restored checkpoints;
+> replay it with `snesrecomp/tools/replay_diagnostic.py`. The inputs-only
+> `.replay` fixtures below still run through `MMX_COOP_REPLAY`:
 
 ```bash
-python -I tools/coop_replay_from_csv.py logs/coop-netplay-<...>.csv bug.replay
 MMX_COOP_REPLAY=$PWD/bug.replay MMX_ZERO_TEST_ASSETS=<exe-dir>/cache/mmx-source/x3-zero-v7.bin \
   build/mmx_state_tests <X1 ROM>
 ```
@@ -773,6 +775,8 @@ distance, which fits a fixed sink depth. The open
 pass also disables second-seat platform contact (`platform_hook` returns while
 `contact_pass` is set). Nothing currently resets an open pass at frame start.
 
+> Retired 2026-11-28: the co-op CSV/event logger (`mmx_coop_trace.c`, `--coop-trace`, `MMX_COOP_TRACE`, the Co-op physics diagnostics mod and `tools/coop_replay_from_csv.py`) was removed in favour of the shared Gameplay Diagnostics replay session. The notes below are kept as history.
+
 `--coop-trace` (or `MMX_COOP_TRACE=1`, or `CoopTrace = 1` in `logging.ini`)
 writes `logs/mmx-coop-trace-<time>.log` next to the executable, or under the
 working directory when that location is read-only. `--coop-trace=all` also
@@ -825,6 +829,8 @@ for these two penetrations. Earlier incidents reported near the stage start
 were outside the retained log window. A fresh full-stage playthrough is still
 needed to check those incidents; the fix does not relocate actors or change
 the underlying terrain resolver.
+
+> Retired 2026-11-28: the co-op CSV/event logger (`mmx_coop_trace.c`, `--coop-trace`, `MMX_COOP_TRACE`, the Co-op physics diagnostics mod and `tools/coop_replay_from_csv.py`) was removed in favour of the shared Gameplay Diagnostics replay session. The notes below are kept as history.
 
 Tick **Co-op physics diagnostics** under **Mods > Developer** and play
 normally, locally or online. The bundled declarative feature defaults off,

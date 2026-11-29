@@ -2,8 +2,6 @@
 #include "mmx_damage.h"
 #include "mmx_coop_view.h"
 #include "mmx_renderer.h"
-#include "mmx_coop_trace.h"
-#include "diagnostics/trace_writer.h"
 #include "host_paths.h"
 #include "mmx_rtl.h"
 #include "mmx_wide_policy.h"
@@ -54,15 +52,6 @@ static void learner_scene(uint8_t *r,unsigned flags);
 static bool learner_arrive(uint8_t *r,uint16_t x,uint16_t y);
 /* Entry registers for the native platform contact helpers; see platform_hook. */
 static struct {bool valid;uint16_t d,s,a,x,y;uint8_t p,db,first,scratch_3a;} platform_entry;
-/* --coop-trace: observation only; see mmx_coop_trace.h. */
-static void trace_event(unsigned kind,uint32_t pc,unsigned a,unsigned b,const CpuState *cpu) {
-  MmxCoopTraceEvent e={(uint32_t)snes_frame_counter,pc,cpu?cpu->S:0,cpu?cpu->D:0,
-      (uint8_t)kind,(uint8_t)a,(uint8_t)b,state.current,state.anchor,state.controller_pass,
-      state.object_pass,state.contact_pass,state.pickup_pass,state.door_pass};
-  MmxCoopTraceRecord(&e);
-}
-#define TRACE(kind,pc,a,b,cpu) do { if (g_mmx_coop_trace) trace_event(MMX_COOP_EV_##kind,pc,a,b,cpu); } while (0)
-#define TRACE_MARK(seat,flags) do { if (g_mmx_coop_trace) MmxCoopTraceMark(seat,MMX_COOP_RAN_##flags); } while (0)
 static bool scene_tick(uint8_t *r);
 static unsigned word(const uint8_t *p) {return p[0]|p[1]<<8;}
 static void putword(uint8_t *p,unsigned v) {p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);}
@@ -74,251 +63,6 @@ static unsigned weapon_view(const uint8_t *r,bool vertical) {
 }
 static void sound(uint8_t *r,unsigned command) {
   unsigned i=r[0xba3]&30;r[0xb72+i]=(uint8_t)command;r[0xb73+i]=0;r[0xba3]=(uint8_t)((i+2)&30);
-}
-/* Host-only opt-in trace. Never changes WRAM, scheduling or serialized state.
- * Rotates through numbered 32 MiB CSV segments and keeps the newest
- * DIAGNOSTIC_SEGMENTS, so a full playthrough survives but disk use is bounded.
- * Rollback/replayed frames retain their original guest counters and a distinct
- * host sequence number rather than being mistaken for consecutive simulation. */
-enum { DIAGNOSTIC_SEGMENTS = 32 };
-typedef struct DiagnosticFile {
-  SnesTraceWriter *writer;
-  char stem[2048];
-  bool checked, reported_error;
-} DiagnosticFile;
-static DiagnosticFile physics_file, netplay_file;
-static char diagnostic_stamp[32];
-static unsigned long diagnostic_pid;
-static bool diagnostic_enabled;
-static unsigned diagnostic_session;
-static unsigned diagnostic_sequence;
-static unsigned select_line; /* source line of the pending MmxCoopSelect, 0 if none */
-extern int snes_frame_counter;
-bool MmxCoopDiagnosticsEnabled(void) {return diagnostic_enabled;}
-static void diagnostic_close(DiagnosticFile *t) {
-  const char *error=SnesTraceWriterClose(t->writer);
-  if(error && !t->reported_error)
-    fprintf(stderr,"[coop-diagnostics] %s: %s; detailed CSV stopped, replay capture remains active\n",t->stem,error);
-  t->writer=NULL;t->checked=t->reported_error=false;
-}
-static void diagnostic_shutdown(void) {
-  diagnostic_close(&physics_file);diagnostic_close(&netplay_file);
-}
-void MmxCoopSetDiagnosticsEnabled(bool active) {
-  diagnostic_shutdown();
-  diagnostic_stamp[0]=0;
-  diagnostic_sequence=0;
-  diagnostic_enabled=active;
-}
-/* Both traces of one session share a stem, so they sort and pair together:
- * logs/coop-physics-<time>-<pid>-<n>-<segment>.csv and logs/coop-netplay-<same>. */
-static SnesTraceWriter *diagnostic_ready(DiagnosticFile *t,const char *kind,const char *header) {
-  if(t->checked) {
-    const char *error=SnesTraceWriterError(t->writer);
-    if(error && !t->reported_error) {
-      fprintf(stderr,"[coop-%s] %s; detailed CSV stopped, replay capture remains active\n",kind,error);
-      t->reported_error=true;
-    }
-    return error?NULL:t->writer;
-  }
-  t->checked=true;
-  static bool registered;
-  if(!registered) { atexit(diagnostic_shutdown); registered=true; }
-  if(!diagnostic_stamp[0]) {
-    time_t now=time(NULL);struct tm *local=localtime(&now);
-    snprintf(diagnostic_stamp,sizeof(diagnostic_stamp),"unknown-time");
-    if(local) strftime(diagnostic_stamp,sizeof(diagnostic_stamp),"%Y%m%d-%H%M%S",local);
-#ifdef _WIN32
-    diagnostic_pid=(unsigned long)_getpid();
-#else
-    diagnostic_pid=(unsigned long)getpid();
-#endif
-    ++diagnostic_session;
-  }
-  char relative[2048];
-  snprintf(relative,sizeof(relative),"logs/coop-%s-%s-%lu-%u",
-      kind,diagnostic_stamp,diagnostic_pid,diagnostic_session);
-  if(snesrecomp_abspath(relative,t->stem,sizeof(t->stem)))
-    t->writer=SnesTraceWriterOpen(t->stem,header,32u*1024*1024,DIAGNOSTIC_SEGMENTS);
-  if(!t->writer) {
-    fprintf(stderr,"[coop-%s] cannot start diagnostic writer; replay capture remains active\n",kind);
-    return NULL;
-  }
-  fprintf(stderr,"[coop-%s] recording %s-001.csv (background writer, 32 MiB per segment, newest %u kept)\n",
-      kind,t->stem,(unsigned)DIAGNOSTIC_SEGMENTS);
-  return t->writer;
-}
-/* Every live slot of an object pool: slot, class (+0A), X (+05), Y (+08),
- * state bytes +00..02 and the rider latch +2C. Items ($1628 + slot*$30) hold
- * the $0E..$10/$13/$14 platforms; enemies ($0E68 + slot*$40) hold scripted
- * riders such as Storm Eagle's lift ($48). */
-static void diagnostic_pool(const uint8_t *r,unsigned base,unsigned stride,unsigned slots,
-                            char *out,size_t cap) {
-  size_t n=0;out[0]=0;
-  for(unsigned i=0;i<slots && n<cap;++i) {
-    const uint8_t *d=r+base+i*stride;
-    if(!d[0]) continue;
-    int w=snprintf(out+n,cap-n,"%s%u:%02x:%04x:%04x:%02x%02x%02x:%02x:%02x:%02x",n?";":"",
-        i,d[10],word(d+5),word(d+8),d[0],d[1],d[2],d[0x2c],d[0x27],d[0x0e]);
-    if(w<0) break;
-    n+=(size_t)w;
-  }
-}
-static void diagnostic_items(const uint8_t *r,char *out,size_t cap) {
-  diagnostic_pool(r,0x1628,48,16,out,cap);
-}
-/* Per-byte snprintf dominated the trace cost (body/scratch/items on ~16 rows
- * a frame with Storm Eagle's columns); encode with a table instead. */
-static void diagnostic_hex(char *out,const uint8_t *p,size_t n) {
-  static const char digits[]="0123456789abcdef";
-  for(size_t i=0;i<n;++i) {out[i*2]=digits[p[i]>>4];out[i*2+1]=digits[p[i]&15];}
-  out[n*2]=0;
-}
-static const char kPhysicsHeader[]=
-    "sequence,host_frame,world_tick,event,pc,cpu_d,cpu_s,stage,mode,submode,phase,"
-    "current,anchor,controller_pass,object_pass,contact_pass,pickup_pass,pickup_d,"
-    "menu_owner,scene_owner,camera_x,camera_y,freeze_flags,pickup_owners,seat,"
-    "character,status,input,x,y,previous_x,previous_y,vx,vy,hp,ground,"
-    "terrain_above_feet,solid_above_feet,terrain_feet,solid_feet,body,scratch,"
-    "upgrades,caller,items,regs,slot,enemies,shots\n";
-static void diagnostic_event(const uint8_t *r,const CpuState *cpu,uint32_t pc,const char *event) {
-  if (!diagnostic_enabled || !enabled || !state.initialized) return;
-  SnesTraceWriter *out=diagnostic_ready(&physics_file,"physics",kPhysicsHeader);
-  if (!out) return;
-  bool frame_end=!strcmp(event,"frame-end");
-  bool platform=!strncmp(event,"platform",8) || !strncmp(event,"contact",7) ||
-      !strcmp(event,"lift-contact") || !strcmp(event,"body-moved") || !strcmp(event,"ghost-moved");
-  char flags[15],owners[33],scratch[129],items[16*39+1]={0},caller[12]={0},regs[24]={0},slot[64*2+1]={0},enemies[23*39+3]={0},shots[12*39+1]={0};
-  diagnostic_hex(flags,r+0x1f13,7);
-  diagnostic_hex(owners,state.pickup_owner,16);
-  diagnostic_hex(scratch,r,64);
-  /* A:X:Y:P:DB at the hook, before co-op changes them (P from the flag mirrors). */
-  if(cpu) {
-    CpuState c=*cpu;cpu_mirrors_to_p(&c);
-    snprintf(regs,sizeof(regs),"%04x:%04x:%04x:%02x:%02x",c.A,c.X,c.Y,c.P,c.DB);
-  }
-  if(frame_end || platform) diagnostic_items(r,items,sizeof(items));
-  bool switching=!strcmp(event,"select-before");
-  if(switching && select_line) snprintf(caller,sizeof(caller),"L%u",select_line);
-  /* Storm Eagle's elevator ($59, parts $58/$5A) keeps one rider latch in .2C;
-   * log the pool at every seat switch while it exists to see who flips it. */
-  bool elevator=false;
-  for(unsigned i=0;i<15 && switching;++i) {
-    const uint8_t *e=r+0xe68+i*64;
-    if(e[0] && e[10]>=0x58 && e[10]<=0x5a) elevator=true;
-  }
-  if(frame_end || elevator || platform) {
-    diagnostic_pool(r,0xe68,64,15,enemies,sizeof(enemies));
-    /* Enemy projectiles and effects ($1428, eight 64-byte slots), after "p". */
-    size_t used=strlen(enemies);
-    if(used+2<sizeof(enemies)) {
-      char *tail=enemies+used;tail[0]='p';
-      diagnostic_pool(r,0x1428,64,8,tail+1,sizeof(enemies)-used-1);
-      if(!tail[1]) tail[0]=0;
-    }
-  }
-  /* The current seat's shots ($0C98, twelve 32-byte slots). */
-  if(frame_end || platform) diagnostic_pool(r,0xc98,32,12,shots,sizeof(shots));
-  /* The contacted item's whole 48-byte slot: a byte the first seat's call
-   * writes and the second seat's call reads shows up between their rows. */
-  if(platform && cpu && cpu->D>=0x1628 && cpu->D<0x1928 && !((cpu->D-0x1628)%48))
-    diagnostic_hex(slot,r+cpu->D,48);
-  else if(platform && cpu && ((cpu->D>=0xe68 && cpu->D<0x1228 && !((cpu->D-0xe68)%64)) ||
-      (cpu->D>=0x1428 && cpu->D<0x1628 && !((cpu->D-0x1428)%64))))
-    diagnostic_hex(slot,r+cpu->D,64);
-  /* Entry to a long subroutine: the JSL return address names the item code. */
-  if(platform && cpu && (!strcmp(event,"platform-enter") || !strcmp(event,"lift-contact")) &&
-      cpu->S<0x1ffd)
-    snprintf(caller,sizeof(caller),"%06x",
-        (unsigned)((r[cpu->S+1]|r[cpu->S+2]<<8|r[cpu->S+3]<<16)+1)&0xffffff);
-  unsigned sequence=++diagnostic_sequence;
-  for(unsigned seat=0;seat<2;++seat) {
-    /* Other-seat history is sampled once at frame end; repeated copies at
-     * every interpreter boundary add volume without new observations. */
-    if(seat!=state.current && !frame_end) continue;
-    const MmxCoopPlayer *p=&state.players[seat];
-    const uint8_t *b=seat==state.current ? r+0xba8 : p->body;
-    char body[0x90*2+1]={0};
-    if(frame_end || platform || !strcmp(event,"pickup"))
-      diagnostic_hex(body,b,0x90);
-    int x=word(b+5),y=word(b+8);
-    char row[8192];
-    int count=snprintf(row,sizeof(row),
-        "%u,%d,%u,%s,%06x,%04x,%04x,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%04x,"
-        "%u,%u,%u,%u,%s,%s,%u,%u,%u,%04x,%d,%d,%u,%u,%d,%d,%u,%u,%u,%u,%u,%u,%s,%s,"
-        "%02x,%s,%s,%s,%s,%s,%s\n",
-        sequence,snes_frame_counter,r[0xb9c],event,(unsigned)pc,
-        cpu?(unsigned)cpu->D:0,cpu?(unsigned)cpu->S:0,r[0x1f7a],r[0xd1],r[0xd2],r[0xd3],
-        state.current,state.anchor,state.controller_pass,state.object_pass,state.contact_pass,
-        state.pickup_pass,state.pickup_d,state.menu_owner,state.scene_owner,word(r+0x1e4d),word(r+0x1e50),
-        flags,owners,seat+1,p->character,p->status,p->input,x,y,word(b+0x22),word(b+0x24),
-        (int16_t)word(b+0x1a),(int16_t)word(b+0x1c),b[0x27]&127,b[0x2b],
-        MmxWeaponsTerrainClass(r,x,y+8),MmxWeaponsTerrainSolid(r,x,y+8,true,NULL),
-        MmxWeaponsTerrainClass(r,x,y+16),MmxWeaponsTerrainSolid(r,x,y+16,true,NULL),body,scratch,
-        r[0x1f99],caller,items,regs,slot,enemies,shots);
-    if(count<0 || (size_t)count>=sizeof(row)) {
-      SnesTraceWriterWrite(out,NULL,0);return;
-    }
-    if(!SnesTraceWriterWrite(out,row,(size_t)count)) return;
-  }
-}
-static uint32_t diagnostic_hash(const void *data,size_t size) {
-  const uint8_t *p=data;uint32_t h=2166136261u;
-  for(size_t i=0;i<size;++i) h=(h^p[i])*16777619u;
-  return h;
-}
-/* Netplay companion: one row per simulated frame while a match runs. Rollback
- * re-simulation repeats a world tick; the last row for a tick is what was
- * kept. Compare wram_hash/coop_hash between both players' files for the first
- * tick they disagree. Observation only, like the physics trace. */
-static const char kNetplayHeader[]=
-    "sequence,host_frame,world_tick,sim_tick,frames_finished,speculative,rollback,"
-    "slot,host,input_player,transport,ice_failed,remote_lead,input_delay,"
-    "published_inputs,active_mask,quiesced,draining,state_barrier,desync_tick,"
-    "desync_local,desync_remote,p1_input,p2_input,current,anchor,stage,mode,"
-    "submode,phase,wram_hash,coop_hash,p1_hash,p2_hash,shared_hash,p1_body,p2_body\n";
-static void diagnostic_netplay(const uint8_t *r) {
-#if SNESRECOMP_NET
-  if (!diagnostic_enabled || !snes_netplay_active()) return;
-  SnesTraceWriter *out=diagnostic_ready(&netplay_file,"netplay",kNetplayHeader);
-  if (!out) return;
-  uint32_t tick=0,local=0,remote=0;
-  char desync[12]="";
-  if(snes_netplay_input_desync(&tick,&local,&remote)) snprintf(desync,sizeof(desync),"%u",(unsigned)tick);
-  else local=remote=0;
-  const char *transport=snes_netplay_transport_name();
-  /* Which part of the co-op state forked: each seat's stored copy (body,
-   * auxiliaries, shots, weapons, combat, Zero state) and everything after
-   * the two seats. The stored bodies are written out whole. */
-  char bodies[2][0x90*2+1];
-  for(unsigned i=0;i<2;++i) diagnostic_hex(bodies[i],state.players[i].body,0x90);
-  const uint8_t *shared=(const uint8_t *)&state+sizeof(state.players);
-  char row[2048];
-  int count=snprintf(row,sizeof(row),
-      "%u,%d,%u,%u,%u,%u,%d,%d,%d,%d,%s,%d,%d,%d,%u,%x,%d,%d,%d,%s,%08x,%08x,"
-      "%04x,%04x,%u,%u,%u,%u,%u,%u,%08x,%08x,%08x,%08x,%08x,%s,%s\n",
-      diagnostic_sequence,snes_frame_counter,r[0xb9c],(unsigned)snes_netplay_sim_tick(),
-      (unsigned)snes_netplay_frames_finished(),RtlSpeculativeFrame(),snes_netplay_rollback_active(),
-      snes_netplay_local_slot(),snes_netplay_is_host(),snes_netplay_input_player(),
-      transport?transport:"",snes_netplay_ice_failed(),snes_netplay_remote_lead(),
-      snes_netplay_input_delay(),(unsigned)snes_netplay_published_inputs(),
-      (unsigned)snes_netplay_active_mask(),snes_netplay_quiesced(),snes_netplay_draining(),
-      snes_netplay_state_barrier(),desync,local,remote,
-      state.players[0].input,state.players[1].input,state.current,state.anchor,
-      r[0x1f7a],r[0xd1],r[0xd2],r[0xd3],
-      diagnostic_hash(r,0x20000),diagnostic_hash(&state,sizeof(state)),
-      diagnostic_hash(&state.players[0],sizeof(state.players[0])),
-      diagnostic_hash(&state.players[1],sizeof(state.players[1])),
-      diagnostic_hash(shared,sizeof(state)-sizeof(state.players)),bodies[0],bodies[1]);
-  if(count<0 || (size_t)count>=sizeof(row)) { SnesTraceWriterWrite(out,NULL,0);return; }
-  SnesTraceWriterWrite(out,row,(size_t)count);
-#else
-  (void)r;
-#endif
-}
-void MmxCoopDiagnosticFrame(const uint8_t *r) {
-  diagnostic_event(r,NULL,0,"frame-end");
-  diagnostic_netplay(r);
 }
 /* A transition that freezes the world. Learner Mode's live transport keeps
  * the world (and its rendering) running around the teleporting partner. */
@@ -434,9 +178,6 @@ void MmxCoopCapture(uint8_t *r) {
 bool MmxCoopSelect(uint8_t *r, unsigned player) {
   if (!enabled || !state.initialized || !r || player > 1 || ghost_active()) return false;
   if (player == state.current) return true;
-  TRACE(SELECT,0,state.current,player,NULL);
-  diagnostic_event(r,NULL,0,"select-before");
-  select_line=0;
   MmxCoopCapture(r);
   state.current = (uint8_t)player;
   const MmxCoopPlayer *p = &state.players[player];
@@ -454,9 +195,6 @@ bool MmxCoopSelect(uint8_t *r, unsigned player) {
     MmxZeroSetCollisionRom(g_snes->cart->rom, g_snes->cart->romSize);
   return true;
 }
-/* Every later call records its source line, so the physics trace can name the
- * co-op hook behind each seat switch (select-before rows, caller column). */
-#define MmxCoopSelect(r,player) (select_line=__LINE__,MmxCoopSelect((r),(player)))
 static void select_world_survivor(uint8_t *r) {
   unsigned other=state.anchor^1;
   /* A learner never takes over the stage: P1's death is the team's. */
@@ -517,7 +255,6 @@ bool MmxCoopFrameTick(uint8_t *r) {
   if (!enabled || !state.initialized) return MmxWeaponsFrameTick(r);
   lift_close(); /* an elevator query never spans a frame */
   input_previous_valid[0] = input_previous_valid[1] = false;
-  if (g_mmx_coop_trace) {MmxCoopTraceFrameBegin(&state);TRACE(FRAME,0,0,0,NULL);}
   /* The stage-clear weapon demonstration reuses the native player/shot
    * pools. It owns that single scripted actor; projecting either stored
    * co-op body here overwrites its weapon and recorded fire input. */
@@ -973,7 +710,6 @@ static void begin_scene(uint8_t *r) {
   MmxZeroState *z=&state.players[other].zero;
   z->swap_phase=1;z->swap_tick=z->swap_fraction=0;z->swap_y=0;
   state.scene_owner=(uint8_t)(state.anchor+1);state.scene_phase=1;state.scene_flags=0;
-  TRACE(SCENE,0,1,state.scene_owner,NULL);
   sound(r,0x0f);
 }
 /* X beside an unentered capsule (states 01 00 00 .. 01 02 02) takes the
@@ -1168,12 +904,10 @@ static void door_hook(CpuState *cpu,uint32_t pc) {
     if(!state.door_pass && !state.scene_owner && !(at==0xec98 && g_ram[0x1f41]) && !learner_mode &&
         state.players[state.anchor^1].status==MMX_COOP_ALIVE) {
       state.door_pass=1;state.door_s=cpu->S;state.door_d=cpu->D;state.door_entry=(uint16_t)at;
-      TRACE(DOOR,pc,1,0,cpu);
     }
     return;
   }
   if(!state.door_pass || cpu->S!=state.door_s || cpu->D!=state.door_d) return;
-  TRACE(DOOR,pc,state.door_pass,0,cpu);
   if(at==0xe725 || at==0xecc7) {
     MmxCoopViewsAdoptPlayer(g_ram,&state,state.current);
     state.anchor=state.current;state.door_pass=0;begin_scene(g_ram);return;
@@ -1264,7 +998,6 @@ static void lift_contact_hook(CpuState *cpu,uint32_t pc) {
   /* The next part to query (the $5A column) runs after the top has moved:
    * carry the partner now, before the camera and sprites read him. */
   if(lift.carry && cpu->D!=lift.carry_d) MmxCoopLiftCarry(g_ram);
-  diagnostic_event(g_ram,cpu,pc,"lift-contact");
   if(lift.pass || state.menu_owner || state.scene_owner || !lift_elevator(cpu->D) ||
       state.players[state.current^1].status!=MMX_COOP_ALIVE ||
       !(state.players[state.current^1].body[0x27]&127)) return;
@@ -1520,7 +1253,6 @@ static void lift_rtl_hook(CpuState *cpu,uint32_t pc) {
   /* Same stack depth, slot and return address: D7D7's own RTL, not another
    * bank $82 routine returning to a different caller. */
   if(!lift.pass || cpu->S!=lift.s || cpu->D!=lift.d || lift_stack_ret(cpu)!=lift.ret) return;
-  diagnostic_event(g_ram,cpu,pc,"lift-return");
   unsigned d=lift.d;
   if(lift.pass==1) {
     lift.first_2c=g_ram[d+0x2c];
@@ -1789,32 +1521,15 @@ static void slime_hook(CpuState *cpu,uint32_t pc) {
   unsigned d=cpu->D,bit=slime_bit(d);
   if(!bit) return;
   if((pc&65535)==0xa939) {
-    if(state.current!=state.anchor) TRACE(SLIME,pc,2,0,cpu);
     MmxCoopSelect(g_ram,state.anchor);return;
   }
   if(g_ram[d+2]==12 || g_ram[d+2]==14) {
     unsigned owner=(state.slime_p2&bit)!=0;
     if(state.players[owner].status==MMX_COOP_ALIVE && (state.players[owner].body[0x27]&127)) {
-      TRACE(SLIME,pc,1,owner,cpu);MmxCoopSelect(g_ram,owner);
+      MmxCoopSelect(g_ram,owner);
     }
     else {g_ram[d+2]=16;g_ram[d+3]=0;} /* Native release/pop animation. */
   }
-}
-/* Trace the enemy contact calls while a Storm Eagle elevator part lives. */
-static bool contact_traced(unsigned d,unsigned entry) {
-  if(!diagnostic_enabled) return false;
-  if(capsule_slot(d)) return true;
-  for(unsigned i=0;i<15;++i) {
-    const uint8_t *e=g_ram+0xe68+i*64;
-    if(e[0] && e[10]>=0x58 && e[10]<=0x5a) return true;
-  }
-  /* Shot contact ($84:9B43) for an enemy near the screen while the current
-   * seat has a live shot: shows whether each seat's shots reach a target. */
-  if(entry!=0x9b43 || d<0xe68 || d>=0x1228 || (d-0xe68)%64 || !g_ram[d]) return false;
-  int dx=(int)word(g_ram+d+5)-(int)word(g_ram+0x1e4d);
-  if(dx<-64 || dx>320+64) return false;
-  for(unsigned i=0;i<12;++i) if(g_ram[0xc98+i*32]) return true;
-  return false;
 }
 static void contact_hook(CpuState *cpu,uint32_t pc) {
   if (!enabled || !state.initialized) return;
@@ -1824,8 +1539,6 @@ static void contact_hook(CpuState *cpu,uint32_t pc) {
     unsigned bit=slime_bit(cpu->D);
     if(bit && g_ram[cpu->D+2]!=12 && g_ram[cpu->D+2]!=14) slime_owner(bit,state.current);
   }
-  if ((at == 0x9b03 || at == 0x9b43) && contact_traced(cpu->D,at))
-    diagnostic_event(g_ram,cpu,pc,"contact-enter");
   if(state.menu_owner || state.scene_owner ||
       (!state.contact_pass && state.players[state.current^1].status!=MMX_COOP_ALIVE)) return;
   if (at == 0x9b03 || at == 0x9b43) {
@@ -1839,32 +1552,28 @@ static void contact_hook(CpuState *cpu,uint32_t pc) {
       MmxCoopViewsContactPlayer(state.current);
       state.contact_pass = 1; state.contact_entry = (uint16_t)at;
       state.contact_s = cpu->S; state.contact_d = cpu->D;
-      TRACE(CONTACT,pc,0,0,cpu);
     }
     return;
   }
   /* A helper may return through a shared RTL; only the owning guest call's
    * balanced return boundary can complete or restart this pass. */
   if (!state.contact_pass || cpu->S != state.contact_s || cpu->D != state.contact_d) return;
-  if (contact_traced(cpu->D,state.contact_entry)) diagnostic_event(g_ram,cpu,pc,"contact-return");
   unsigned slime=state.contact_entry==0x9b03 ? slime_bit(cpu->D) : 0;
   if (state.contact_pass == 1) {
     /* Slimer's puddle can capture one actor. Keep the actual contact seat
      * for its later pin/escape states, instead of reusing the world anchor. */
     if(slime && (cpu->A&255)) {
-      slime_owner(slime,state.current);state.contact_pass=0;TRACE(CONTACT,pc,3,cpu->A,cpu);return;
+      slime_owner(slime,state.current);state.contact_pass=0;return;
     }
     /* Retail stops the projectile scan after its first contact, including
      * immune/reflecting hits. Extend the scan to P2 only after a real miss. */
-    if (state.contact_entry == 0x9b43 && at != 0x9b7d) { state.contact_pass = 0; TRACE(CONTACT,pc,3,cpu->A,cpu); return; }
+    if (state.contact_entry == 0x9b43 && at != 0x9b7d) { state.contact_pass = 0; return; }
     state.contact_a = cpu->A; state.contact_x = cpu->X; state.contact_y = cpu->Y;
     state.contact_db = cpu->DB; cpu_mirrors_to_p(cpu); state.contact_p = cpu->P;
-    TRACE(CONTACT,pc,1,cpu->A,cpu);
     MmxCoopSelect(g_ram,MmxCoopViewsGetWorldState().contact_player^1); state.contact_pass = 2;
     interp_bridge_pre_opcode_redirect(0x840000 | state.contact_entry);
   } else {
     if(slime && (cpu->A&255)) slime_owner(slime,state.current);
-    TRACE(CONTACT,pc,2,cpu->A,cpu);
     bool first_hit = (state.contact_a & 255) != 0;
     bool no_second_hit = !(cpu->A & 255);
     MmxCoopSelect(g_ram,MmxCoopViewsGetWorldState().contact_player);
@@ -1887,10 +1596,7 @@ static bool pickup_slot(unsigned d) {
 static void pickup_hook(CpuState *cpu,uint32_t pc) {
   if(!enabled || !state.initialized || state.menu_owner) return;
   unsigned at=pc&65535,d=cpu->D;
-  if ((pickup_slot(d) && g_ram[d]) || (state.pickup_pass && d==state.pickup_d))
-    diagnostic_event(g_ram,cpu,pc,"pickup");
   if(at==0xd2ed || at==0xd31b) {
-    if(state.current!=state.anchor) TRACE(PICKUP,pc,6,0,cpu);
     MmxCoopSelect(g_ram,state.anchor);return;
   }
   if(at==0xd2e6 || at==0xd308) {
@@ -1898,7 +1604,6 @@ static void pickup_hook(CpuState *cpu,uint32_t pc) {
     unsigned slot=(d-0x1628)/48;
     if(!g_ram[d] || !g_ram[d+1] || !pickup_slot(d)) state.pickup_owner[slot]=0;
     if(state.pickup_owner[slot]) {
-      if(state.pickup_owner[slot]-1u!=state.current) TRACE(PICKUP,pc,5,slot,cpu);
       MmxCoopSelect(g_ram,state.pickup_owner[slot]-1);
     }
     return;
@@ -1907,21 +1612,18 @@ static void pickup_hook(CpuState *cpu,uint32_t pc) {
     if(!state.pickup_pass && !state.scene_owner && pickup_slot(d) && cpu->X==0xba8 &&
         !state.pickup_owner[(d-0x1628)/48] && state.players[state.anchor^1].status==MMX_COOP_ALIVE) {
       state.pickup_s=cpu->S;state.pickup_d=(uint16_t)d;state.pickup_pass=1;
-      TRACE(PICKUP,pc,0,(d-0x1628)/48,cpu);
     }
     return;
   }
   if(!state.pickup_pass || cpu->S!=state.pickup_s || d!=state.pickup_d) return;
   if(cpu->_flag_C) {
-    TRACE(PICKUP,pc,3,state.current,cpu);
     state.pickup_owner[(d-0x1628)/48]=(uint8_t)(state.current+1);state.pickup_pass=0;
   } else if(state.pickup_pass==1 && state.current==state.anchor) {
     /* Retry only native contact, never item movement or its refill task.
      * Keep a successful collector projected through the rest of this item. */
-    TRACE(PICKUP,pc,1,0,cpu);
     MmxCoopSelect(g_ram,state.anchor^1);state.pickup_pass=2;
     interp_bridge_pre_opcode_redirect(0x849c0e);
-  } else {TRACE(PICKUP,pc,2,0,cpu);MmxCoopSelect(g_ram,state.anchor);state.pickup_pass=0;}
+  } else {MmxCoopSelect(g_ram,state.anchor);state.pickup_pass=0;}
 }
 /* Ghost replays. Native code that acts on the body it finds in $0BA8 only
  * ever sees the seat that is projected while it runs:
@@ -2040,19 +1742,15 @@ static void shot_ghost_end(CpuState *cpu,uint32_t pc) {
   state=shot_ghost_state;MmxBossRushAudioSetState(&shot_ghost_audio);
   memcpy(&lift,shot_ghost_lift,sizeof(lift));memcpy(&cart,shot_ghost_cart,sizeof(cart));
   uint8_t *body=state.players[state.current^1].body;
-  bool moved=false;
   for(unsigned i=0;i<sizeof(result);++i)
-    if(shot_ghost_field(i) && result[i]!=shot_ghost.body[i]) {body[i]=result[i];moved=true;}
+    if(shot_ghost_field(i) && result[i]!=shot_ghost.body[i]) body[i]=result[i];
   cpu->A=shot_ghost.a;cpu->X=shot_ghost.x;cpu->Y=shot_ghost.y;cpu->S=shot_ghost.s;
   cpu->D=shot_ghost.d;cpu->DB=shot_ghost.db;cpu->P=shot_ghost.p;cpu_p_to_mirrors(cpu);
-  if(moved) diagnostic_event(g_ram,cpu,pc,shot_ghost.kind==GHOST_SHOTS ? "shot-rider" : "ghost-moved");
   shot_ghost.pass=2;
   interp_bridge_pre_opcode_redirect(shot_ghost.resume);
 }
-/* Per-object ghost and attribution at the enemy ($00:D4F6 -> D4F9) and enemy
- * projectile ($00:D499 -> D49C) update calls. A "body-moved" trace row names
- * any object whose update moved the projected body. */
-static struct { uint16_t d,x,y; bool armed; } object_watch;
+/* Per-object ghost at the enemy ($00:D4F6 -> D4F9) and enemy projectile
+ * ($00:D499 -> D49C) update calls. */
 static void object_ghost_hook(CpuState *cpu,uint32_t pc) {
   if(!enabled || !state.initialized) return;
   unsigned at=pc&65535;
@@ -2062,17 +1760,9 @@ static void object_ghost_hook(CpuState *cpu,uint32_t pc) {
     else if(!shot_ghost.pass && object_ghost_wanted(cpu->D)) {
       shot_ghost_begin(cpu,GHOST_OBJECT,pc&0xffffff);return;
     }
-    if(!shot_ghost.pass) {
-      object_watch.armed=true;object_watch.d=(uint16_t)cpu->D;
-      object_watch.x=(uint16_t)word(g_ram+0xbad);object_watch.y=(uint16_t)word(g_ram+0xbb0);
-    }
     return;
   }
-  if(shot_ghost.pass==1 && shot_ghost.kind==GHOST_OBJECT) { shot_ghost_end(cpu,pc);return; }
-  if(object_watch.armed && cpu->D==object_watch.d &&
-      (word(g_ram+0xbad)!=object_watch.x || word(g_ram+0xbb0)!=object_watch.y))
-    diagnostic_event(g_ram,cpu,pc,"body-moved");
-  object_watch.armed=false;
+  if(shot_ghost.pass==1 && shot_ghost.kind==GHOST_OBJECT) shot_ghost_end(cpu,pc);
 }
 /* Eagle's wind state directly offsets BA8 by two pixels. Replay only its
  * height/direction/position check ($87:DAC4..DB0E), before the attack timer
@@ -2133,12 +1823,8 @@ static void object_hook(CpuState *cpu, uint32_t pc) {
   if (entry) {
     if (!state.object_pass && state.current==state.anchor) {
       state.object_pass = 1; state.object_entry = (uint16_t)at;
-      TRACE(OBJECT,pc,0,at,cpu);
-      if (at==0x9d67) TRACE_MARK(state.current,TERRAIN);
     } else if (!state.object_pass) {
       /* The partner is projected, so this pass runs once for the wrong actor. */
-      TRACE(OBJECT,pc,4,at,cpu);
-      if (at==0x9d67) {TRACE_MARK(state.current,TERRAIN);TRACE_MARK(state.current,NON_ANCHOR);}
     }
     if (at==0xd3dd && !shot_ghost.pass && state.object_entry==0xd3dd &&
         ((state.object_pass==1 && state.current==state.anchor) ||
@@ -2151,12 +1837,9 @@ static void object_hook(CpuState *cpu, uint32_t pc) {
     state.object_a = cpu->A; state.object_x = cpu->X; state.object_y = cpu->Y;
     state.object_s = cpu->S; state.object_d = cpu->D; state.object_db = cpu->DB;
     cpu_mirrors_to_p(cpu); state.object_p = cpu->P;
-    TRACE(OBJECT,pc,1,state.object_entry,cpu);
-    if (state.object_entry==0x9d67) TRACE_MARK(state.anchor^1,TERRAIN);
     MmxCoopSelect(g_ram,state.anchor^1); state.object_pass = 2;
     interp_bridge_pre_opcode_redirect((pc & 0xff0000) | state.object_entry);
   } else if (state.object_pass == 2) {
-    TRACE(OBJECT,pc,2,state.object_entry,cpu);
     MmxCoopSelect(g_ram,state.anchor);
     cpu->A = state.object_a; cpu->X = state.object_x; cpu->Y = state.object_y;
     cpu->D = state.object_d; cpu->DB = state.object_db; cpu->P = state.object_p;
@@ -2216,21 +1899,10 @@ static void platform_hook(CpuState *cpu,uint32_t pc) {
   }
   if(state.menu_owner || state.scene_owner) return;
   bool entry=at==0xab81 || at==0xab56 || at==0xde1c;
-  if((d>=0x1628 && d<0x1928 && !((d-0x1628)%48)) || (d>=0xe68 && d<0x1228 && !((d-0xe68)%64)))
-    diagnostic_event(g_ram,cpu,pc,entry ? "platform-enter" : "platform-return");
   /* Slot initialization still clears .2C, and snapshots retain both riders. */
   if(!platform_item(d) || (at==0xde1c && g_ram[d+10]!=0x12)) return;
   if(entry) {
-    if(state.contact_pass) {
-      /* Re-entry for the partner's own retry is expected; anything else
-       * means a platform helper ran without its second-seat pass. */
-      if(state.contact_pass!=2 || state.contact_d!=d) {
-        TRACE(PLATFORM,pc,4,g_ram[d+0x2c],cpu);TRACE_MARK(state.current,PLATFORM_SKIPPED);
-      }
-      return;
-    }
-    TRACE(PLATFORM,pc,0,g_ram[d+0x2c],cpu);
-    if(at==0xab81) TRACE_MARK(state.current,PLATFORM);
+    if(state.contact_pass) return; /* the partner's own retry re-enters */
     state.contact_entry=(uint16_t)at;state.contact_pass=1;
     state.contact_d=(uint16_t)d;state.contact_s=cpu->S;
     /* Roof12 adds .2C as a scalar suspension offset before this helper.
@@ -2258,8 +1930,6 @@ static void platform_hook(CpuState *cpu,uint32_t pc) {
       (state.players[first^1].body[0x27]&127)) {
     state.contact_a=cpu->A;state.contact_x=cpu->X;state.contact_y=cpu->Y;
     state.contact_db=cpu->DB;cpu_mirrors_to_p(cpu);state.contact_p=cpu->P;
-    TRACE(PLATFORM,pc,1,state.platform_riders,cpu);
-    if(state.contact_entry==0xab81) TRACE_MARK(first^1,PLATFORM);
     if(car) platform_entry.scratch_3a=g_ram[d+0x3a];
     MmxCoopSelect(g_ram,first^1);state.contact_pass=2;
     if(riders) platform_project(d);
@@ -2272,7 +1942,6 @@ static void platform_hook(CpuState *cpu,uint32_t pc) {
   }
   if(car) g_ram[d+0x3f]=(uint8_t)(state.platform_riders=live_car_riders(state.platform_riders));
   g_ram[d+0x2c]=car ? state.platform_riders!=0 : state.platform_riders;
-  TRACE(PLATFORM,pc,2,state.platform_riders,cpu);
   if(state.contact_pass==2) {
     if(car && platform_entry.valid) g_ram[d+0x3a]=platform_entry.scratch_3a;
     MmxCoopSelect(g_ram,first);
@@ -2331,7 +2000,6 @@ static void camera_hook(CpuState *cpu,uint32_t pc) {
     /* While a script holds the world actor, scene_tick beams him instead. */
     if (p->status==MMX_COOP_ALIVE && (p->body[0x27]&127) && !world_scripted(g_ram) &&
         (int16_t)(word(p->body+8)-32-(limits[3]+224))>=0) {
-      TRACE(PIT,pc,state.anchor^1,0,cpu);
       if(learner_seat(state.anchor^1)) state.learner_away=LEARNER_RESCUE;
       else {
         ++p->body[0x30];p->body[0x2f]=8;p->body[0x26]=127;
@@ -2376,14 +2044,13 @@ static void menu_hook(CpuState *cpu,uint32_t pc) {
       if (state.players[seat].status!=MMX_COOP_ALIVE || !(state.players[seat].pressed&8) ||
           learner_seat(seat)) return;
       state.menu_owner=(uint8_t)(seat+1);state.menu_last=(uint8_t)seat;
-      TRACE(MENU,pc,1,seat,cpu);
       MmxCoopSelect(g_ram,seat);
       MmxCoopApplyInput(g_ram);g_ram[0xbe3]|=0x10;
       break;
     }
     case 0x9eac: /* Native pause guards rejected the request. */
     case 0xc579: /* Equipment and subtank changes are now committed. */
-      if(state.menu_owner) {TRACE(MENU,pc,0,0,cpu);MmxCoopSelect(g_ram,state.anchor);state.menu_owner=0;}
+      if(state.menu_owner) {MmxCoopSelect(g_ram,state.anchor);state.menu_owner=0;}
       break;
   }
 }
@@ -2409,7 +2076,6 @@ static void death_hook(CpuState *cpu,uint32_t pc) {
   if(!enabled || !state.initialized || state.menu_owner) return;
   unsigned seat=state.current,other=seat^1;
   if((pc&65535)==0x9d9e) {
-    TRACE(DEATH,pc,pc,seat,cpu);
     /* Native reset has already cleared the actor pools. Adopt that new body
      * for P1 instead of projecting a stored corpse back over the cleared RAM. */
     state.current=state.anchor=0;state.stage_pending=1;
@@ -2426,13 +2092,11 @@ static void death_hook(CpuState *cpu,uint32_t pc) {
      * polling. Keep mode 4 when another player still has HP. */
     if(state.players[other].status==MMX_COOP_ALIVE && (state.players[other].body[0x27]&127) &&
         !learner_seat(other)) {
-      TRACE(DEATH,pc,pc,seat,cpu);
       interp_bridge_pre_opcode_redirect((pc&0xff0000)|0x9ad9);
     }
     return;
   }
   if(cpu->D!=0xba8) return;
-  TRACE(DEATH,pc,pc,seat,cpu);
   switch(pc&65535) {
     case 0x8a5c:
       if(learner_seat(seat) && !ghost_active()) {
@@ -2521,20 +2185,15 @@ static void controller_hook(CpuState *cpu, uint32_t pc) {
   }
   if ((pc & 0xffff) == 0x8136) {
     MmxCoopInitialize(g_ram);
-    diagnostic_event(g_ram,cpu,pc,"controller-enter");
     if (state.initialized && !state.controller_pass) {
       if(state.current==1) MmxCoopApplyInput(g_ram);
       state.controller_pass=1;
-      TRACE(CONTROLLER,pc,0,0,cpu);
-      TRACE_MARK(state.current,CONTROLLER);
-      if(state.current!=state.anchor) TRACE_MARK(state.current,NON_ANCHOR);
     }
     if(state.initialized && (refill_paused(g_ram) || partner_parked(g_ram)))
       interp_bridge_pre_opcode_redirect(0x81819c);
     return;
   }
   if (!state.initialized || !state.controller_pass) return;
-  diagnostic_event(g_ram,cpu,pc,"controller-return");
   constrain_player(g_ram);
   unsigned other=state.current^1;
   if (state.controller_pass == 1 && !state.menu_owner && !state.scene_owner && state.players[other].status == MMX_COOP_ALIVE &&
@@ -2552,8 +2211,6 @@ static void controller_hook(CpuState *cpu, uint32_t pc) {
     }
     g_ram[0x1f0d] = 0;
     state.controller_pass = 2;
-    TRACE(CONTROLLER,pc,1,0,cpu);
-    TRACE_MARK(state.current,CONTROLLER);
     cpu->P |= 0x30; cpu_p_to_mirrors(cpu); cpu->X &= 255; cpu->Y &= 255;
     /* Re-enter AFTER PHP/PHD/PLD. Both passes share exactly one prologue and
      * epilogue, so no synthetic JSL or extra stack frame is needed. */
@@ -2566,12 +2223,8 @@ static void controller_hook(CpuState *cpu, uint32_t pc) {
     cpu->A = state.return_a; cpu->X = state.return_x; cpu->Y = state.return_y;
     cpu->DB = state.return_db; cpu->P = state.return_p; cpu_p_to_mirrors(cpu);
   }
-  TRACE(CONTROLLER,pc,state.controller_pass==2 ? 2 : 3,0,cpu);
   MmxCoopCapture(g_ram);
   state.controller_pass = 0;
-}
-void MmxCoopTraceFrame(const uint8_t *r) {
-  if (g_mmx_coop_trace && enabled && state.initialized) MmxCoopTraceFrameEnd(&state,r);
 }
 static void view_world_hook(CpuState *cpu,uint32_t pc) {
   if(!MmxCoopViewsActive() || !enabled || !state.initialized || state.stage_pending ||

@@ -348,7 +348,8 @@ submissions. The replay tool checks the unmodified compositor against native
 PPU pixels first, then reports `repaired_native_pixels` separately. Correcting
 an invisible native-area enemy intentionally changes those pixels. Raw oracle
 agreement by itself never establishes that a guest graphics binding is valid.
-`MMX_RENDER_OBJECT_TRACE=<csv path>` optionally records Highway bee, Chill
+(Retired 2026-11-28; use a Gameplay Diagnostics recording instead.)
+`MMX_RENDER_OBJECT_TRACE=<csv path>` optionally recorded Highway bee, Chill
 Penguin boss/flyer, and Ride Armor states with player/enemy positions. It logs
 transitions and periodic samples while those objects are alive.
 

@@ -277,6 +277,7 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/tools/saber/mmx_saber_check.c"
         "${_saber_assets_source}"
         "${SNESRECOMP_ROOT}/runner/src/sha256.c")
+    target_link_libraries(mmx_saber_check PRIVATE recomp-mod-core::core) # sha256.c
     target_include_directories(mmx_saber_check PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src/saber"
         "${SNESRECOMP_ROOT}/runner/src")
@@ -286,6 +287,7 @@ if(BUILD_TESTING)
         "${_saber_assets_source}" "${_saber_sfx_source}"
         "${_saber_embedded_source}"
         "${SNESRECOMP_ROOT}/runner/src/sha256.c")
+    target_link_libraries(mmx_saber_assets_test PRIVATE recomp-mod-core::core) # sha256.c
     target_include_directories(mmx_saber_assets_test PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/saber"
@@ -305,6 +307,7 @@ if(BUILD_TESTING)
         "${_saber_hitbox_debug_source}"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/mmx_wide_policy.c"
         "${SNESRECOMP_ROOT}/runner/src/sha256.c")
+    target_link_libraries(mmx_saber_render_test PRIVATE recomp-mod-core::core) # sha256.c
     target_include_directories(mmx_saber_render_test PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/saber"
@@ -333,6 +336,7 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/mmx_boss_rush_score.cpp"
         "${_saber_assets_source}"
         "${SNESRECOMP_ROOT}/runner/src/sha256.c")
+    target_link_libraries(mmx_saber_renderer_draw_test PRIVATE recomp-mod-core::core) # sha256.c
     target_compile_features(mmx_saber_renderer_draw_test PRIVATE cxx_std_17)
     target_include_directories(mmx_saber_renderer_draw_test PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
@@ -360,6 +364,7 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/saber/mmx_saber_wave_test.c"
         "${_saber_wave_source}" "${_saber_wave_assets_source}"
         "${SNESRECOMP_ROOT}/runner/src/sha256.c")
+    target_link_libraries(mmx_saber_wave_test PRIVATE recomp-mod-core::core) # sha256.c
     target_include_directories(mmx_saber_wave_test PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src/saber"
         "${SNESRECOMP_ROOT}/runner/src")

@@ -257,72 +257,51 @@ Netplay disconnect details and long application stalls are logged automatically
 in the session log. They distinguish a received peer goodbye from a timeout,
 report the age of the last peer packet, and identify long gaps in network
 processing or slow replay recording. Collect the session logs from both players
-when a match disconnects; no Developer mod needs to be enabled.
+when a match disconnects.
 
-For additional connection detail, enable the **Tier 2 diagnostics** mod
-(Developer group) before hosting or joining. Each match then writes
+**Gameplay Diagnostics** (Mods > Diagnostics) is **enabled by default** and
+your saved choice is remembered, including across updates. It records both
+players' inputs, machine checkpoints, display settings and per-frame state checks
+to `logs/mmx-replay-*` beside the game, and during netplay also writes
 `saves/netplay/net_diag.jsonl` (the transport, whether ICE connected directly,
-through STUN or through TURN, and any stalls); attach it with the log. The
-file is replaced by the next match.
-
-Replay diagnostics are **enabled by default**, including when updating an
-existing installation. Normal play records both players' inputs, machine
-checkpoints, display settings and per-frame state checks. No Developer mod
-needs to be enabled. When a problem occurs, stop playing and zip the session's
+through STUN or through TURN, and any stalls; replaced by the next match). When a
+problem occurs, stop playing, quit normally, and zip the session's
 `logs/mmx-replay-*` files together, including **all `.replay`, `.replay.sav`,
-`.config.ini`, `.mods.toml` and `.mods.txt` files**. A `.replay` alone is insufficient.
-During netplay, collect the files from both players if possible. Describe what
-happened and roughly when. Keep your source ROMs out of the attachment.
+`.config.ini`, `.mods.toml` and `.mods.txt` files**. A `.replay` alone is
+insufficient. During netplay, collect the files from both players if possible.
+Describe what happened and roughly when. Keep your source ROMs out of the attachment.
 
-Replay history keeps up to **one hour** (360 segments), with a **256 MiB budget
-for machine checkpoints** plus the bounded input/settings sidecars. Rollback or
-frequent state loads can shorten this window. Each segment is capped at 600
-frame executions or 16 MiB of checkpoints. Run-ahead currently suspends
-replay capture; turn it off while collecting a report. To opt out of automatic
-recording, set the environment variable `MMX_REPLAY_RECORD=0` and leave the
-Developer diagnostic options disabled.
+History keeps up to **one hour** (360 segments of up to 600 executions), with a
+**256 MiB budget for machine checkpoints** plus the small input/settings
+sidecars. Rollback or frequent state loads can shorten this window. Run-ahead
+suspends capture; turn it off while collecting a report. Untick Gameplay
+Diagnostics to stop recording; `MMX_REPLAY_RECORD=0` (off) or `=1` (on) overrides
+the saved choice for one launch. Writes and state hashing run on a background
+worker with a fixed 16 MiB queue: if storage falls behind or fails, recording
+stops with one log message and gameplay never waits. An abrupt process kill can
+lose the unflushed tail (flushes run every 100 ms).
 
-For extra detail, enable **Co-op physics diagnostics** or **Tier 2 diagnostics**
-under **Mods > Developer**. These optional detailed traces remain off by default;
-the rolling replay capture runs without them.
-
-Replay writes and state hashing run on a background worker using a fixed 16 MiB
-queue. Each detailed CSV trace has a fixed 4 MiB queue. If storage falls behind
-or fails, the affected recording stops with an explicit runtime-log warning;
-gameplay does not wait for the writer and the queue cannot keep growing.
-Quit normally to drain accepted records before zipping the logs. An abrupt
-process kill can lose the unflushed tail (replay flushes run every 100 ms).
-
-The existing collision trace is written in 32 MiB
-numbered segments (`logs/coop-physics-<start time>-<pid>-<n>-001.csv`, `-002.csv`,
-...); the newest 32 are kept. Attach every segment of the session. During netplay
-the same mod also writes `logs/coop-netplay-*` segments with the same name stem;
-attach those too, from both players if possible.
-CSV writes, flushing and rotation also run on background workers.
-
-Developers can reproduce a capture with the same build and owned source ROMs:
+Developers reproduce a capture with the **same release and platform** and owned
+source ROMs, using the shared snesrecomp helper (`replay_diagnostic.py` in the
+release, `snesrecomp/tools/replay_diagnostic.py` in a checkout):
 
 ```sh
-python tools/replay_diagnostic.py capture.replay --exe path/to/MegaManXSNESRecomp --rom path/to/mmx.sfc --x3-rom path/to/mmx3.sfc --headless
+python replay_diagnostic.py capture.replay --exe path/to/MegaManXSNESRecomp --rom path/to/mmx.sfc --shared-resource megaman-x.source.x3=path/to/mmx3.sfc --headless
 ```
 
-The helper stages the captured settings in a new directory, replays offline,
-and stops at the first WRAM, co-op, camera-state or VRAM mismatch with a nonzero
-exit status. Use `--until N` to stop after N executions, or omit `--headless`
-to watch. A mismatch also saves `replay-divergence.sav` in the reproduction
-directory. `--check` inspects the log without starting the game. A final input
-without a completed checkpoint identifies an interrupted frame; it is reported
-as incomplete, never as a successful replay. Playback executes that final input
-so the original hang/crash can recur under a debugger. The format preserves actual
-rollback executions and restored checkpoints, so do not deduplicate frame
-numbers as an input-only CSV route would.
-
-New recordings use format 2 with the original ROM's identity, independent of
-temporary character collision-table patches. The helper also accepts format 1;
-legacy ROM validation reconstructs known collision-table variants and still
-rejects a different ROM. This workflow follows X4's
-[Playtest Diagnostics](https://github.com/mstan/MegaManX4Recomp/pull/19); the shared
-bounded writer implementation lives in snesrecomp.
+The helper rebuilds the recorded settings and active mod set in a new directory,
+replays offline, and stops at the first WRAM, co-op, camera-state or VRAM
+mismatch with a nonzero exit status and `replay-divergence.sav`. A recording made
+by a different release, engine, platform, ROM or gameplay mod set is refused up
+front. Use `--until N` to stop after N executions, or omit `--headless` to watch;
+`--check` validates records and checkpoint digests without starting the game. A
+final input without a completed checkpoint identifies an interrupted frame:
+playback executes it so the original hang/crash can recur under a debugger, and
+reports the replay as incomplete, never as a success. Recordings preserve actual
+rollback executions and restored checkpoints. The recorder is snesrecomp's shared
+Gameplay Diagnostics session (`runner/src/diagnostics/replay_session.c`), the
+same one Super Metroid uses; it follows X4's
+[Playtest Diagnostics](https://github.com/mstan/MegaManX4Recomp/pull/19).
 
 The ROM-backed acceptance suite is `tests/test_diagnostic_replay.py`; build
 with `-DMMX_STATE_TESTS=ON` and supply `--state-tests`, `--game`, `--rom`,
