@@ -73,6 +73,8 @@ Copy-Item -LiteralPath $exe -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root 'config.ini') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root 'logging.ini') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $stage
+# The shared Gameplay Diagnostics helper, from the engine this release built with.
+Copy-Item -LiteralPath (Join-Path $FrameworkDir 'tools/replay_diagnostic.py') -Destination $stage
 # Keep the README's local screenshot links usable in the extracted download.
 $stageDocs = Join-Path $stage 'docs'
 New-Item -ItemType Directory -Path $stageDocs -Force | Out-Null

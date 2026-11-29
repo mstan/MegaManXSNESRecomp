@@ -50,7 +50,7 @@ static void saber_perf_checks(const char *scene,uint8_t *start,uint8_t *expected
     bool warmup=pass==0;unsigned diagnostics=pass!=1,frames=attack==3?N:N/2;
     check(RtlLoadSnapshotFromMemory(start,n),"performance scenario restores the identical machine");
     tier2_capture_configure(1,0,(int)diagnostics);
-    MmxReplayEnable(diagnostics!=0);MmxCoopSetDiagnosticsEnabled(diagnostics!=0);
+    MmxReplaySetRecording(diagnostics!=0);
     double total=0,sim=0,draw=0,periods=0;
     unsigned swings=0,damage=0;bool rendered=true;
     for(unsigned i=0;i<frames;++i) {
@@ -107,7 +107,7 @@ static void saber_perf_checks(const char *scene,uint8_t *start,uint8_t *expected
       swings+=saber?MmxSaberAttackSnapshotGet().phase!=SABER_PHASE_IDLE:saber_perf_zero().slash!=0;
       if(enemy && (g_ram[enemy+0x27]&127)<hp)damage+=hp-(g_ram[enemy+0x27]&127);
     }
-    if(warmup) {MmxReplayEnable(false);continue;}
+    if(warmup) {MmxReplaySetRecording(false);continue;}
     qsort(times,frames,sizeof(*times),saber_perf_compare);
     check(rendered,"all measured performance frames render");
     fprintf(csv,"%s,%s,%u,%u,%u,%u,%u,%u,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f\n",
@@ -123,7 +123,7 @@ static void saber_perf_checks(const char *scene,uint8_t *start,uint8_t *expected
       size_t an=RtlSaveSnapshotToMemory(actual,cap);
       same(expected,en,actual,an,"diagnostics do not change the repeated saber simulation");
     }
-    MmxReplayEnable(false);
+    MmxReplaySetRecording(false);
   }
   fclose(csv);tier2_capture_configure(1,0,0);
   puts("MMX X3 ZERO SABER PERFORMANCE CHECKS PASSED");

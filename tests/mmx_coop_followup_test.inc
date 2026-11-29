@@ -172,7 +172,6 @@ static void coop_followup_fixture(const char *fixture) {
   coop_frames(8,0,0);
 }
 static void coop_storm_landing_checks(const char *fixture) {
-  MmxCoopSetDiagnosticsEnabled(true);
   const unsigned supports[]={0x0f,0x10,0x13,0x14};
   for(unsigned roster=0;roster<2;++roster) for(unsigned index=0;index<4;++index) {
     unsigned kind=supports[index],origin_offset=kind==0x13?24:kind==0x14?32:23;
@@ -221,7 +220,7 @@ static void coop_storm_landing_checks(const char *fixture) {
     check(owned ? !g_ram[d] : g_ram[d] && g_ram[d+1]==2 && g_ram[d+22]==0x96,
         "native helmet capsule initializes with fallen Zero and hides only when owned");
   }
-  MmxCoopSetDiagnosticsEnabled(false);MmxCoopDisable();puts("MMX STORM LANDING CHECKS PASSED");
+  MmxCoopDisable();puts("MMX STORM LANDING CHECKS PASSED");
 }
 static unsigned coop_buster_pixels_equal(const uint32_t *a,const uint32_t *b,const MmxCoopState *state) {
   const uint8_t *rom=g_snes->cart->rom;unsigned checked=0;

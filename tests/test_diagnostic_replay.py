@@ -7,6 +7,9 @@ import shutil
 import subprocess
 import sys
 
+# The shared snesrecomp Gameplay Diagnostics helper (shipped as replay_diagnostic.py).
+HELPER = Path(os.environ.get("SNESRECOMP_ROOT", Path(__file__).resolve().parents[1] / "snesrecomp")) / "tools" / "replay_diagnostic.py"
+
 
 def check_saber(args, work, env):
     """Real desktop activation, including a lobby/offline option difference."""
@@ -45,9 +48,9 @@ def check_saber(args, work, env):
     sidecar = Path(str(capture) + ".mods.toml")
     sidecar.write_text(sidecar.read_text().replace('behavior = "saber"', 'behavior = "x3"')
                        .replace('player1 = "zero"', 'player1 = "x"'))
-    helper = Path(__file__).resolve().parents[1] / "tools/replay_diagnostic.py"
+    helper = HELPER
     result = subprocess.run([sys.executable, str(helper), str(capture), "--exe", str(game),
-                             "--rom", str(rom), "--x3-rom", str(x3), "--work-dir",
+                             "--rom", str(rom), "--shared-resource", f"megaman-x.source.x3={x3}", "--work-dir",
                              str(folder / "playback"), "--headless"], cwd=folder, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
     (folder / "helper.log").write_bytes(result.stdout)
@@ -155,7 +158,7 @@ def main():
             run(label, settings | {"MMX_REPLAY_INPUT": str(damaged)}, good=False,
                 contains="FIRST DIVERGENCE" if label == "bad-hash" else None)
         # Exercise the shipped CLI, host callbacks and settings isolation too.
-        helper = Path(__file__).resolve().parents[1] / "tools" / "replay_diagnostic.py"
+        helper = HELPER
         result = subprocess.run([sys.executable, str(helper), str(capture),
                                  "--exe", str(args.game.resolve()), "--rom", str(args.rom.resolve()),
                                  "--work-dir", str(work / "desktop"), "--headless"],

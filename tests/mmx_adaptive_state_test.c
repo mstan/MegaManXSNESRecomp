@@ -18,7 +18,7 @@ static void frame(unsigned input) {
       getenv("MMX_COOP_REGION_REPLAY_FIXTURE") || getenv("MMX_COOP_WRAP_REPLAY_FIXTURE") ||
       getenv("MMX_COOP_SIGMA1_INTRO_FIXTURE") || getenv("MMX_COOP_SIGMA1_LOCKED_FIXTURE") ||
       getenv("MMX_COOP_SIGMA1_VILE_FIXTURE") || getenv("MMX_COOP_SIGMA1_LADDER_FIXTURE")) MmxCoopViewsSetActive(!getenv("MMX_COOP_SIGMA1_UNIFIED"));
-  if(!MmxReplayPlaying() && getenv("MMX_REPLAY_TEST") && !strcmp(getenv("MMX_REPLAY_TEST"),"online")) {
+  if(!SnesReplaySessionPlaying() && getenv("MMX_REPLAY_TEST") && !strcmp(getenv("MMX_REPLAY_TEST"),"online")) {
     MmxCoopViewsSetIndependent(true);MmxCoopViewsSetActive(true);MmxRendererSetPeerView(1);
   }
   RtlRunFrame(input | (1u << 30));
@@ -2021,6 +2021,7 @@ int main(int argc, char **argv) {
   g_ppu_render_flags = kPpuRenderFlags_NewRenderer;
   if (getenv("MMX_MSU_STATE_TEST")) msu_state_setup(argv[1]);
   RtlRegisterGame(&kMmxGameInfo);
+  SnesReplaySessionRegister(&kMmxReplaySession);
   check(SnesInit(rom, rom_size) != NULL, "game initializes");
   g_spc_player = SmwSpcPlayer_Create();
   g_spc_player->initialize(g_spc_player);

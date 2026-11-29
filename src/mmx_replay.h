@@ -1,22 +1,11 @@
 #pragma once
 #include <stdbool.h>
-#include <stdint.h>
+#include "diagnostics/replay_session.h"
 
-/* Bounded, frame-boundary diagnostic recording, shared by desktop and tests. */
-void MmxReplayRomLoaded(void);
-void MmxReplayEnable(bool enabled);
-void MmxReplaySetConfigPath(const char *path);
-void MmxReplayStateLoaded(void);
-void MmxReplayClose(void);
-/* Drain and join background recording before the host calls SDL_Quit. */
-void MmxReplayShutdown(void);
-const char *MmxReplayPath(void);
-bool MmxReplayBegin(uint32_t *inputs);
-void MmxReplayEnd(void);
+/* Mega Man X's Gameplay Diagnostics descriptor for the shared recorder.
+ * Host-only diagnostics: never part of guest saves or rollback state. */
+extern const SnesReplaySessionGame kMmxReplaySession;
+/* The visible Gameplay Diagnostics mod's choice (MMX_REPLAY_RECORD=0/1 overrides). */
+void MmxReplaySetRecording(bool enabled);
+/* During playback, the recorded custom-renderer viewport. */
 void MmxReplayViewport(int *width, int *extra);
-/* Playback uses the same executable, ROM and enabled mods as the recording.
- * The caller configures those before the first frame. */
-bool MmxReplayPlayback(const char *path);
-bool MmxReplayPlaying(void);
-bool MmxReplayFinished(void);
-bool MmxReplayFailed(void);

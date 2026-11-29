@@ -46,10 +46,10 @@ static void diagnostic_replay_checks(const char *assets, const char *mode) {
   const char *input=getenv("MMX_REPLAY_INPUT");
   if(input) {
     if(!strcmp(mode,"local")) MmxCoopViewsSetLocalSplit(false);
-    check(MmxReplayPlayback(input),"fresh-process diagnostic replay opens");
+    check(SnesReplaySessionPlayback(input),"fresh-process diagnostic replay opens");
     unsigned frames=0;
-    while(!MmxReplayFinished() && !MmxReplayFailed() && frames<10000) {frame(0);++frames;}
-    check(!MmxReplayFailed() && MmxReplayFinished(),"fresh-process checkpoints match");
+    while(!SnesReplaySessionFinished() && !SnesReplaySessionFailed() && frames<10000) {frame(0);++frames;}
+    check(!SnesReplaySessionFailed() && SnesReplaySessionFinished(),"fresh-process checkpoints match");
     if(!strcmp(mode,"local")) check(MmxCoopViewsLocalSplit(),"recorded local layout overrides playback preferences");
     printf("MMX DIAGNOSTIC REPLAY PASSED (%u executions)\n",frames);return;
   }
@@ -70,7 +70,7 @@ static void diagnostic_replay_checks(const char *assets, const char *mode) {
   size_t saved=RtlRollbackSaveToMemory(rollback,size);
   check(saved!=0,"replay test saves an actual rollback checkpoint");
   unsigned executions=getenv("MMX_REPLAY_ROTATE")?4201:90;
-  MmxReplayEnable(true);
+  MmxReplaySetRecording(true);
   for(unsigned t=0;t<executions;++t) {
     if(t==40) check(RtlRollbackLoadFromMemory(rollback,saved),"recording observes rollback correction");
     if(t==60) diagnostic_restore_current_frame();
@@ -80,9 +80,9 @@ static void diagnostic_replay_checks(const char *assets, const char *mode) {
      * bounded writer; saturation is covered by the blocked-worker unit test. */
     SDL_Delay(16);
   }
-  char captured[1400]; snprintf(captured,sizeof(captured),"%s",MmxReplayPath());
-  check(!MmxReplayFailed() && captured[0],"diagnostic capture was written");
-  MmxReplayEnable(false);
+  char captured[1400]; snprintf(captured,sizeof(captured),"%s",SnesReplaySessionPath());
+  check(!SnesReplaySessionFailed() && captured[0],"diagnostic capture was written");
+  MmxReplaySetRecording(false);
   size_t cap=RtlSaveSnapshotToMemory(NULL,0);
   void *observed=malloc(cap),*plain=malloc(cap);
   size_t observed_size=RtlSaveSnapshotToMemory(observed,cap);
@@ -96,15 +96,15 @@ static void diagnostic_replay_checks(const char *assets, const char *mode) {
   same(observed,observed_size,plain,RtlSaveSnapshotToMemory(plain,cap),
       "recording leaves the complete machine identical to an unrecorded run");
   free(observed);free(plain);free(rollback);
-  check(MmxReplayPlayback(captured),"diagnostic capture opens for playback");
+  check(SnesReplaySessionPlayback(captured),"diagnostic capture opens for playback");
   /* Retention can start a segment early at a rollback/checkpoint byte limit. */
   FILE *capture_file=fopen(captured,"r");check(capture_file!=NULL,"capture drained before local playback");
   char capture_line[512];unsigned expected_frames=0;
   while(fgets(capture_line,sizeof(capture_line),capture_file))if(capture_line[0]=='H')++expected_frames;
   fclose(capture_file);
   unsigned frames=0;
-  while(!MmxReplayFinished() && !MmxReplayFailed() && frames<601) { frame(0); ++frames; }
-  check(!MmxReplayFailed() && MmxReplayFinished() && expected_frames && frames==expected_frames,
+  while(!SnesReplaySessionFinished() && !SnesReplaySessionFailed() && frames<601) { frame(0); ++frames; }
+  check(!SnesReplaySessionFailed() && SnesReplaySessionFinished() && expected_frames && frames==expected_frames,
       "recorded state, both inputs, and every WRAM/co-op/view checkpoint replay exactly");
   puts("MMX DIAGNOSTIC REPLAY CHECKS PASSED");
 }

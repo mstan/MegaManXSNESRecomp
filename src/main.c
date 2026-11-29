@@ -24,7 +24,6 @@
 #include "mmx_netplay.h"
 #include "mmx_startup.h"
 #include "mod_runtime.h"
-#include "mmx_coop_trace.h"
 #include "mmx_coop.h"
 #include "mmx_coop_view.h"
 #include "mmx_replay.h"
@@ -34,7 +33,6 @@
 #include "netplay/snes_netplay.h"
 #include "host_paths.h"
 #include "execution_mode.h"
-#include <ctype.h>
 
 #ifndef MMX_VARIANT_JP
 #define MMX_VARIANT_JP 0
@@ -52,7 +50,6 @@
 #define MMX_NATIVE_ROW_PLAN 0
 #endif
 extern const RtlGameInfo kMmxGameInfo;
-extern int mmx_tier2_diagnostics_enabled(void);
 
 static bool s_render_valid;
 static uint64_t s_benchmark_native_lines;
@@ -112,7 +109,7 @@ static void MmxBeforeFrame(void) {
 #if SNESRECOMP_TRACE
   MmxArmorDebugHostFrame();
 #endif
-  if(!MmxReplayPlaying()) {
+  if(!SnesReplaySessionPlaying()) {
 #if SNESRECOMP_NET
   bool online=snes_netplay_active() && MmxCoopEnabled() && MmxCoopViewsIndependent();
   MmxCoopViewsSetActive(online || MmxLocalSplit());
@@ -309,19 +306,8 @@ static void MmxAfterConfig(void) {
     g_config.output_method = kOutputMethod_SDL;
   }
 }
-static void MmxShutdown(void) {
-  /* SDL owns the worker-thread handles. Drain them before host SDL teardown;
-   * the idempotent atexit handlers remain a fallback for earlier exits. */
-  MmxReplayShutdown();
-  MmxCoopSetDiagnosticsEnabled(false);
-}
 static void MmxAfterFrame(const SnesDesktopHostFrameStats *stats) {
-  if (MmxReplayPlaying() && (MmxReplayFinished() || MmxReplayFailed())) {
-    SDL_Event quit = {0}; quit.type = SDL_QUIT; SDL_PushEvent(&quit);
-  }
   MmxBossRushAudioPresent();
-  /* Netplay resimulates frames and must never pause for disk writes. */
-  MmxCoopTraceAfterFrame(!MmxNetplayActive());
   if (s_benchmark_frames && stats->frame == (unsigned)s_benchmark_frames) {
     double seconds = stats->run_seconds;
     printf("SNESRECOMP_BENCHMARK {\"game\":\"Mega Man X\",\"frames\":%u,"
@@ -334,42 +320,6 @@ static void MmxAfterFrame(const SnesDesktopHostFrameStats *stats) {
            MMX_NATIVE_RASTER && MMX_NATIVE_ROW_PLAN && MMX_NATIVE_BG_SPANS ? "true" : "false",
            s_benchmark_audio ? "true" : "false");
   }
-}
-
-/* Co-op diagnostics: --coop-trace[=all], else MMX_COOP_TRACE, else
- * logging.ini [Logging] CoopTrace. 0/off disables; "all" adds every frame. */
-static unsigned MmxCoopTraceValue(const char *value) {
-  if (!value) return MMX_COOP_TRACE_OFF;
-  while (isspace((unsigned char)*value)) ++value;
-  if (!*value || *value == '0' || !strncmp(value, "off", 3)) return MMX_COOP_TRACE_OFF;
-  if (*value == '2' || !strncmp(value, "all", 3)) return MMX_COOP_TRACE_ALL;
-  return MMX_COOP_TRACE_ANOMALIES;
-}
-static void MmxConfigureCoopTrace(int *argc, char **argv) {
-  const char *chosen = NULL;
-  char ini[1024], line[256];
-  for (int arg = 1; arg < *argc; ++arg) {
-    if (strcmp(argv[arg], "--coop-trace") && strncmp(argv[arg], "--coop-trace=", 13)) continue;
-    chosen = argv[arg][12] == '=' ? argv[arg] + 13 : "1";
-    for (int i = arg; i + 1 <= *argc; ++i) argv[i] = argv[i + 1];
-    --*argc;
-    break;
-  }
-  if (!chosen) chosen = getenv("MMX_COOP_TRACE");
-  FILE *config = !chosen && snesrecomp_exe_dir_path("logging.ini", ini, sizeof(ini)) ? fopen(ini, "r") : NULL;
-  static char from_ini[64];
-  while (config && fgets(line, sizeof(line), config)) {
-    char *p = line;
-    while (isspace((unsigned char)*p)) ++p;
-    if (strncmp(p, "CoopTrace", 9)) continue;
-    p += 9;
-    while (isspace((unsigned char)*p)) ++p;
-    if (*p != '=') continue;
-    snprintf(from_ini, sizeof(from_ini), "%s", p + 1);
-    chosen = from_ini;
-  }
-  if (config) fclose(config);
-  MmxCoopTraceConfigure(MmxCoopTraceValue(chosen));
 }
 
 /* Every Mega Man X-series SNES dump a player is likely to pick, so a refused
@@ -461,15 +411,6 @@ int MMX_DESKTOP_ENTRY(int argc, char **argv) {
   MmxAndroidPrepare();
 #endif
   MmxStartupLogging();
-  for(int arg=1;arg+1<argc;++arg)
-    if(!strcmp(argv[arg],"--config")) MmxReplaySetConfigPath(argv[arg+1]);
-  for (int arg = 1; arg < argc; ++arg) {
-    if (strcmp(argv[arg], "--replay-diagnostic")) continue;
-    if (arg + 1 == argc || !MmxReplayPlayback(argv[arg + 1])) return 2;
-    for (int i = arg; i + 2 <= argc; ++i) argv[i] = argv[i + 2];
-    argc -= 2; break;
-  }
-  MmxConfigureCoopTrace(&argc, argv);
   ConfigUseStateMenuDefaults();
   for (int arg = 1; arg + 1 < argc; ++arg) {
     if (strcmp(argv[arg], "--benchmark") && strcmp(argv[arg], "--benchmark-audio")) continue;
@@ -487,9 +428,6 @@ int MMX_DESKTOP_ENTRY(int argc, char **argv) {
     argc -= 2;
     break;
   }
-  static RtlGameInfo mmx_game_info;
-  mmx_game_info = kMmxGameInfo;
-  mmx_game_info.tier2_capture = mmx_tier2_diagnostics_enabled();
 
   static const SnesDesktopHostGame game = {
 #if MMX_VARIANT_JP
@@ -512,7 +450,7 @@ int MMX_DESKTOP_ENTRY(int argc, char **argv) {
     .rom_revisions = kMmxRomCatalog,
     .num_rom_revisions = (int)(sizeof(kMmxRomCatalog) / sizeof(kMmxRomCatalog[0])),
     .build_version = SNESRECOMP_BUILD_VERSION,
-    .game_info = &mmx_game_info,
+    .game_info = &kMmxGameInfo,
     .default_config_ini = kMmxDefaultConfig,
     .env_prefix = "MMX", .debug_port = 4377,
     .native_widescreen = 0, .state_menu_hotkeys = 1,
@@ -538,9 +476,9 @@ int MMX_DESKTOP_ENTRY(int argc, char **argv) {
     .configure_launcher = MmxConfigureLauncher,
     .prepare_netplay = MmxNetplayPrepare,
     .netplay_ready = MmxNetplayReady,
-    .on_shutdown = MmxShutdown,
+    /* Gameplay Diagnostics: the host owns --replay-diagnostic, playback
+     * isolation, the audio report, exit status and draining. */
+    .replay_session = &kMmxReplaySession,
   };
-  int result = snesrecomp_desktop_main(&game, argc, argv);
-  MmxReplayClose();
-  return MmxReplayPlaying() && (MmxReplayFailed() || !MmxReplayFinished()) ? 2 : result;
+  return snesrecomp_desktop_main(&game, argc, argv);
 }

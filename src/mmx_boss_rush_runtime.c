@@ -181,9 +181,6 @@ static void boss_hook(CpuState *cpu,uint32_t pc) {
     g_ram[0x1f7a]=4;g_ram[0x1f81]=2;g_ram[0x1f82]=0;
     equipment(g_ram);s.stage_started=1;MmxBossRushSetState(&s);
   }
-  if(at==0x0088d6 && playing() && getenv("MMX_BOSS_RUSH_AUDIO_TRACE")) {
-    fprintf(stderr,"rush-sfx frame=%d actor=%u object=%04x command=%02x pan=%02x\n",snes_frame_counter,s.actor,cpu->D,cpu->A&255,cpu->Y&255);
-  }
   unsigned emitter=owner==(int)s.actor-1 ? cpu->D : s.actor_object;
   if(at==0x0088d6 && playing() && s.actor &&
       MmxBossRushAudioQueue(s.actor-1,emitter,cpu->A&255,cpu->Y&255,s.bosses[s.actor-1].generation))
