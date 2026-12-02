@@ -7,5 +7,6 @@
   "widescreen": false,
   "netplay": false,
   "cfg_dir": "variants/jp/config",
-  "cover": "recomp/launcher/boxart.tga"
+  "cover": "recomp/launcher/boxart.tga",
+  "generated_dir": "generated-jp"
 }

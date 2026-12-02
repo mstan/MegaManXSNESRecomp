@@ -78,13 +78,12 @@ def main():
         shutil.copyfile(args.config, config)
         boot, _ = capture(args.exe, args.rom, config, workdir,
                           'wait 5000\n', BOOT, 'boot')
-        # Both schedulers: the default LLE one, and the HLE one whose task
-        # fibers the reset hook has to tear down.
-        for mode in ('lle', 'hle'):
+        # Check the execution path compiled into the supplied executable.
+        for mode in ('compiled',):
             reset, log = capture(args.exe, args.rom, config, workdir,
                                  f'wait {RESET_AT}\nreset\n', RESET_AT + BOOT,
                                  'reset_' + mode,
-                                 {'SNESRECOMP_EXECUTION_MODE': mode})
+                                 {})
             if 'console reset' not in log:
                 raise SystemExit(f'{mode}: the script never reached the reset')
             blank = sum(1 for f in reset if not any(f))

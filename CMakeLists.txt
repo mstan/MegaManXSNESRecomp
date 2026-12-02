@@ -21,18 +21,6 @@ if(ANDROID)
 endif()
 set(SNESRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/snesrecomp" CACHE PATH "snesrecomp checkout")
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
-find_package(Git QUIET)
-execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short=12 HEAD WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    OUTPUT_VARIABLE MMX_SOURCE_REVISION OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-if(NOT MMX_SOURCE_REVISION)
-    set(MMX_SOURCE_REVISION "unknown")
-endif()
-execute_process(COMMAND "${GIT_EXECUTABLE}" describe --always --dirty --abbrev=12
-    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    OUTPUT_VARIABLE MMX_REPLAY_REVISION OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-execute_process(COMMAND "${GIT_EXECUTABLE}" describe --always --dirty --abbrev=12
-    WORKING_DIRECTORY "${SNESRECOMP_ROOT}"
-    OUTPUT_VARIABLE MMX_REPLAY_ENGINE OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/mmx_weapon_sources.h"
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_x_weapon_tables.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/tools/data/x_weapon_assets.json"
@@ -80,11 +68,6 @@ set_property(SOURCE src/mmx_renderer.c APPEND PROPERTY COMPILE_DEFINITIONS
 # keeps the unmodified Japanese edition and small unit tests independent.
 set(SNESRECOMP_NET_ICE ON CACHE BOOL "Internet netplay transport" FORCE)
 include(${SNESRECOMP_ROOT}/cmake/SnesGame.cmake)
-string(APPEND MMX_REPLAY_ENGINE "-apu${SNESRECOMP_APU_TIME_IMPL}-crc${SNESRECOMP_CRC32_IMPL}-raster${MMX_RASTER_IMPL}-row${MMX_NATIVE_ROW_PLAN}-bgspans${MMX_NATIVE_BG_SPANS}")
-# Gameplay Diagnostics replays only on the exact release, engine and target.
-set_property(SOURCE src/mmx_replay.c APPEND PROPERTY COMPILE_DEFINITIONS
-    MMX_REPLAY_REVISION="${MMX_REPLAY_REVISION}" MMX_REPLAY_ENGINE="${MMX_REPLAY_ENGINE}"
-    MMX_REPLAY_TARGET="${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}-${CMAKE_C_COMPILER_ID}-${CMAKE_C_COMPILER_VERSION}-${CMAKE_BUILD_TYPE}")
 if(NOT ANDROID)
     include(${RECOMP_UI_ROOT}/recomp_ui.cmake)
 endif()
@@ -128,6 +111,9 @@ if(NOT CMAKE_CROSSCOMPILING)
 endif()
 
 function(add_mmx_variant TARGET GEN_DIR CFG_DIR)
+    if(SNESRECOMP_SELECTED_EXECUTABLE AND NOT SNESRECOMP_SELECTED_EXECUTABLE STREQUAL TARGET)
+        return()
+    endif()
     if(NOT SNESRECOMP_SETUP_HOST AND NOT EXISTS "${GEN_DIR}/dispatch_v2.c")
         if("${TARGET}" STREQUAL "RockmanXSNESRecomp")
             message(STATUS "Rockman X: generate variants/jp/gen to enable this target")
@@ -135,7 +121,7 @@ function(add_mmx_variant TARGET GEN_DIR CFG_DIR)
         endif()
     endif()
     set(_mmx_sources
-        src/main.c src/mmx_startup.c src/mmx_netplay.c src/mmx_display.c src/mmx_render_assets.c src/mmx_wide_policy.c
+        src/main.c src/mmx_netplay.c src/mmx_display.c src/mmx_render_assets.c src/mmx_wide_policy.c
         src/mmx_00.c src/gen_stubs.c src/mmx_cpu_infra.c src/mmx_rtl.c
         src/mmx_spc_player.c src/mmx_replay.c src/mods/mmx_diagnostics_plugin.c
         src/mmx_damage.c src/mods/mmx_damage_plugin.c
@@ -156,57 +142,20 @@ function(add_mmx_variant TARGET GEN_DIR CFG_DIR)
     snesrecomp_add_game(${TARGET} TIER2 METADATA "${_metadata}"
         GENERATED_DIR "${GEN_DIR}" CFG_DIR "${CFG_DIR}"
         SOURCES ${_mmx_sources}
+        IDENTITY_SOURCES src/mmx_replay.c
         INCLUDE_DIRECTORIES "${RECOMP_UI_ROOT}/src"
         NATIVE_RENDERER src/mmx_renderer_native.c
         REFERENCE_RENDERER src/mmx_renderer.c
         RENDERER_DEFINE MMX_NATIVE_RASTER
         RENDERER_DEFINITION_SOURCES src/main.c src/mmx_rtl.c
         DEFINITIONS ${ARGN})
-    if("${TARGET}" STREQUAL "RockmanXSNESRecomp")
-        # JP remains authentic 4:3, with no mod provider.
-    else()
-        if(NOT SNESRECOMP_SETUP_HOST)
-            # Invalidate generated objects before Ninja plans this build.
-            file(GLOB mmx_generated ${GEN_DIR}/*.c)
-            set_property(SOURCE ${mmx_generated} APPEND PROPERTY OBJECT_DEPENDS
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_overrides.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_renderer_capture.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_password_hooks.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_zero_hooks.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_damage_hooks.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_coop_hooks.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_native_hooks.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_weapon_hooks.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_boss_rush_hooks.py)
-            add_custom_target(${TARGET}_widescreen_overrides
-                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_overrides.py
-                        --gen-dir ${GEN_DIR}
-                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_renderer_capture.py
-                        --gen-dir ${GEN_DIR}
-                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_password_hooks.py
-                        --gen-dir ${GEN_DIR}
-                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_zero_hooks.py
-                        --gen-dir ${GEN_DIR}
-                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_weapon_hooks.py
-                        --gen-dir ${GEN_DIR}
-                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_coop_hooks.py
-                        --gen-dir ${GEN_DIR}
-                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_boss_rush_hooks.py
-                        --gen-dir ${GEN_DIR}
-                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_damage_hooks.py
-                        --gen-dir ${GEN_DIR}
-                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_native_hooks.py
-                        --gen-dir ${GEN_DIR}
-                WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-                COMMENT "Applying Mega Man X generated-code mod hooks" VERBATIM)
-            add_dependencies(${TARGET} ${TARGET}_widescreen_overrides)
-        endif()
-    endif()
 endfunction()
-set_property(SOURCE src/main.c src/mmx_replay.c APPEND PROPERTY COMPILE_DEFINITIONS
-    SNESRECOMP_BUILD_VERSION="${SNESRECOMP_BUILD_VERSION}"
-    MMX_SOURCE_REVISION="${MMX_SOURCE_REVISION}")
-set(MMX_GEN_DIR "${SNESRECOMP_GENERATED_DIR}" CACHE PATH "Generated USA program")
+if(SNESRECOMP_SELECTED_EXECUTABLE STREQUAL "RockmanXSNESRecomp")
+    set(MMX_JP_GEN_DIR "${SNESRECOMP_GENERATED_DIR}" CACHE PATH "Generated Japan program")
+    set(MMX_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+else()
+    set(MMX_GEN_DIR "${SNESRECOMP_GENERATED_DIR}" CACHE PATH "Generated USA program")
+endif()
 if(NOT MMX_GEN_DIR)
     set(MMX_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 endif()
@@ -391,7 +340,6 @@ snesrecomp_target_mmx_state_tests(MegaManXSNESRecomp "${CMAKE_CURRENT_SOURCE_DIR
 
 if(TARGET mmx_state_tests)
     target_include_directories(mmx_state_tests PRIVATE "${SNESRECOMP_ROOT}/runner/tests")
-    add_dependencies(mmx_state_tests MegaManXSNESRecomp_widescreen_overrides)
     target_compile_definitions(mmx_state_tests PRIVATE
         MMX_ZERO_COMBAT_REFERENCE_DEFAULT="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/zero_x3_combat.csv"
         MMX_ZERO_MOTION_REFERENCE_DEFAULT="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/zero_x3_motion.csv")

@@ -22,7 +22,6 @@
 #include "mmx_spc_player.h"
 #include "mmx_default_config.h"
 #include "mmx_netplay.h"
-#include "mmx_startup.h"
 #include "mod_runtime.h"
 #include "mmx_coop.h"
 #include "mmx_coop_view.h"
@@ -410,7 +409,6 @@ int MMX_DESKTOP_ENTRY(int argc, char **argv) {
   extern void MmxAndroidPrepare(void);
   MmxAndroidPrepare();
 #endif
-  MmxStartupLogging();
   ConfigUseStateMenuDefaults();
   for (int arg = 1; arg + 1 < argc; ++arg) {
     if (strcmp(argv[arg], "--benchmark") && strcmp(argv[arg], "--benchmark-audio")) continue;

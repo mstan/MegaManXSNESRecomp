@@ -12,6 +12,9 @@
 #include "desktop/config.h"
 #include "snes/snes.h"
 #include <stdio.h>
+#ifndef SNESRECOMP_GAME_BUILD_ID
+#define SNESRECOMP_GAME_BUILD_ID "dev"
+#endif
 #include <string.h>
 #ifndef MMX_VARIANT_JP
 #define MMX_VARIANT_JP 0
@@ -88,7 +91,7 @@ static void frame_parts(SnesReplayPart parts[4]) {
 
 const SnesReplaySessionGame kMmxReplaySession = {
   .tag = "mmx", .env_prefix = "MMX", .magic = "MMXREPLAY", .format = 4,
-  .build = SNESRECOMP_BUILD_VERSION " " MMX_REPLAY_REVISION " " MMX_REPLAY_ENGINE " " MMX_REPLAY_TARGET,
+  .build = SNESRECOMP_GAME_BUILD_ID,
 #if MMX_VARIANT_JP
   .fallback_folder = "RockmanXSNESRecomp",
 #else

@@ -323,177 +323,23 @@ game. Items and pickups are not outlined.
 
 ## Building from source
 
-Release notes belong in the GitHub release description. Do not create or commit
-`RELEASE_NOTES*.md` files, or include them in release packages.
+Clone recursively and use the pinned engine's shared build command. Supply
+your original ROM; generated C and declarations stay in the build directory.
+Windows builds use MinGW GCC/G++, CMake and Ninja. Use one shared cache for
+your SNES titles.
 
-Clone with all framework dependencies, then run the idempotent
-bootstrap check:
-
-```bash
-git clone --recurse-submodules https://github.com/mstan/MegaManXSNESRecomp.git
-cd MegaManXSNESRecomp
-bash tools/bootstrap.sh
+```sh
+python snesrecomp/tools/build_game.py --title . --rom "/path/to/original.sfc" \
+  --build-dir /path/to/build/game --cache /path/to/cache/snesrecomp
 ```
 
-The `snesrecomp/` directory is a pinned submodule from
-[mstan/snesrecomp](https://github.com/mstan/snesrecomp), and `recomp-ui/`
-is the shared launcher UI submodule. If you cloned without
-`--recurse-submodules`, `tools/bootstrap.sh` initializes them and their
-nested dependencies. The gitlink in this repository is the dependency pin;
-there is no separate SHA to keep synchronized.
+The default quick profile is for local development. The engine's
+`tools/package_game.py` builds the optimized release profile, stages the
+declared runtime payload and checks the archive. It requires committed source
+and initialized, clean dependencies. See the
+[engine build guide](https://github.com/RetroPortingToolKit/snesrecomp/blob/main/docs/TITLE_BUILD.md).
 
-Generated game C is not redistributed. Before the first build, stage a legally
-obtained USA Rev 1 ROM as `mmx.sfc`, then run:
-
-```bash
-cp "/path/to/Mega Man X (USA Rev 1).sfc" mmx.sfc
-bash tools/regen.sh usa --no-tests
-```
-
-On Windows 10 or newer, install [MSYS2](https://www.msys2.org/) with the
-mingw64 toolchain (`cmake`, `ninja`), the SDL3 development package, Git,
-Python 3.9 or newer, and `rustup`. Run the bootstrap and regeneration steps
-from Git Bash, then:
-
-```bash
-cmake -S . -B build-recompui -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH=/path/to/SDL3/x86_64-w64-mingw32
-cmake --build build-recompui
-# or, packaged: SDL3_MINGW_ROOT=/path/to/SDL3 bash tools/build-windows-mingw.sh VERSION
-```
-
-SDL3 is the default. SDL2 remains an explicitly supported fallback: configure
-a separate tree with `-DSNESRECOMP_SDL_BACKEND=SDL2`.
-
-Windows releases use CMake/MinGW with the shared recomp-ui launcher
-(`tools/make_release.ps1`). CMake is the maintained build definition on every
-platform. Visual Studio users can open the repository as a CMake project or
-configure with the Visual Studio generator and an MSVC-compatible SDL package.
-The former manually maintained solution and source list have been retired.
-
-### macOS / Linux (CMake)
-
-Builds natively on macOS (Apple Silicon + Intel) and Linux with clang/gcc.
-On macOS, install dependencies with
-`brew install cmake sdl3 ninja python3`. On Ubuntu/Debian, install
-`build-essential cmake ninja-build libsdl3-dev libgl1-mesa-dev python3`.
-
-```bash
-cmake -S . -B build-dev -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build build-dev --target MegaManXSNESRecomp
-ctest --test-dir build-dev --output-on-failure
-```
-
-On Linux, `tools/build-linux-dev.sh` wraps those steps for a `build-linux/`
-tree. It checks the toolchain, submodules, SDL3/SDL2 and generated code first
-and prints the fix for anything missing, reuses the build directory, and can
-stage and verify a ROM, regenerate, run the unit tests or launch the game:
-
-```bash
-bash tools/build-linux-dev.sh --rom /path/to/mmx.sfc   # first build from a ROM
-bash tools/build-linux-dev.sh                           # incremental rebuild
-bash tools/build-linux-dev.sh --tests --run             # test, then play
-bash tools/build-linux-dev.sh --setup-host --tests      # ROM-free, like CI
-```
-
-See `bash tools/build-linux-dev.sh --help` for every option.
-
-On macOS, add `-DCMAKE_PREFIX_PATH="$(brew --prefix)"` if CMake does not find
-Homebrew's SDL3. Apple Silicon contributors running an x86_64-translated shell
-must also configure with `-DCMAKE_OSX_ARCHITECTURES=arm64`. Packaging helpers
-detect the native hardware architecture and are documented by
-`bash tools/build-macos.sh --help` and `bash tools/build-linux.sh --help`.
-The cross-platform Windows release can be built with MinGW using
-`SDL3_MINGW_ROOT=/path/to/SDL3 bash tools/build-windows-mingw.sh VERSION`.
-All release packages are ROM-free; place your legally obtained ROM beside the
-executable or AppImage after extraction.
-CI compiles both launcher/setup hosts without ROM-derived sources using
-`-DSNESRECOMP_SETUP_HOST=ON`, plus the display geometry and widescreen policy
-checks. A setup host cannot run the game until its generated sources are built.
-For the focused real-ROM state check, add `-DMMX_STATE_TESTS=ON`, build
-`mmx_state_tests`, then run:
-
-```bash
-python snesrecomp/runner/tests/run_mmx_state_tests.py \
-  --exe build-dev/mmx_state_tests --rom mmx.sfc
-```
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for dependency development, validation,
-and pull-request guidance.
-
-macOS builds use the same SDL3 + CMake path as Linux. A native macOS
-backend (Metal presentation, `GameController.framework`,
-Core Audio output) and an optional in-game display menu were contributed
-in [PR #10](../../pull/10) and are staged on per-feature branches; they
-land after the shared launcher-UI restructure settles.
-
-### Adaptive widescreen support
-
-The adaptive widescreen renderer has been playtested through the ending on Windows. Enable **Widescreen**
-on the launcher's **Mods** page. It is disabled by default; existing enabled
-widescreen installations automatically use the replacement.
-
-Choose **Adaptive** to fit the window, or **16:9**, **21:9**, or **32:9** for a
-fixed view aspect. **Settings → Display Aspect** controls pixel and sprite
-proportions in every mode: **4:3 (CRT)**, **8:7 (Square pixels)**, or
-**1:1 (Square frame)**. For example, a 16:9 view with 8:7 selected shows more
-scenery with square pixels. Adaptive follows the window's shape while preserving
-the selected pixel proportions. The view is bounded by the native 256 pixels and
-the renderer's 1024-pixel capacity; outside those bounds it is boxed to preserve
-pixel shape. Health bars anchor to the screen edges, and expanded sprite
-capacity draws sprites beyond the original frame limit. Menus and other native
-screens remain pillarboxed. View aspect is the mod's only option.
-
-The original stage camera, collision and encounter timing are preserved, with
-scoped fixes for objects exposed by the wider view. The former legacy renderer
-selector has been removed. Rockman X (Japan) continues to use its authentic view.
-
-With the widescreen mod disabled, **Display Aspect** also determines the overall
-shape of the native frame. With it enabled, **Mods → View aspect ratio** chooses
-the view shape and **Display Aspect** continues to determine pixel shape.
-Released saves and adaptive-playtest saves remain loadable. F7/F8 open the shared
-save browser and rewind; the corresponding old slot loads are now F11/F12.
-
-The S-DSP retains the SNES BRR predictor filters and canonical four-tap
-Gaussian interpolation. Host-rate conversion uses continuous interpolation
-instead of nearest-sample hold. The current SPC700 core is instruction-cycle
-stepped with canonical opcode timing; a sub-cycle bsnes-style SPC700 core is a
-separate emulator-core replacement and is not represented as complete here.
-
-The supported packaged workflow is:
-
-```bash
-bash tools/build-macos.sh --rom "/path/to/your/rom.sfc" --regen --no-dmg
-```
-
-The script builds an arm64 `.app` by default; use `--arch universal` for an
-Intel/Apple Silicon package. The ROM is used only for local regeneration and
-is never copied into release output.
-
-The recompiled C in `src/gen/` is **not** committed — contributors must
-regenerate it from a local ROM before the first build. See the next
-section.
-
-### Regenerating the recompiled C (contributors)
-
-1. Stage a legally-obtained USA Rev 1 ROM as `mmx.sfc` at the repo root
-   (`.gitignore` excludes it), or pass it to `tools/build-macos.sh --rom`.
-2. Run `bash tools/regen.sh usa --no-tests` (drives the recompiler over every
-   `recomp/bank*.cfg` and writes `src/gen/bankXX_v2.c` + `dispatch_v2.c`).
-   The script builds and requires the fast native analyzer by default; set
-   `SNESRECOMP_ANALYSIS_BACKEND=python` only to use the slower reference path.
-   On Windows without bash, invoke the underlying tool directly:
-   ```bash
-   python snesrecomp/tools/build_native_analyzer.py
-   python snesrecomp/tools/v2_emit.py --rom mmx.sfc --cfg-dir recomp --out-dir src/gen --cfg-roots --analysis-backend native
-   ```
-3. Rebuild as above.
-
-For Rockman X (Japan v1.1), stage `rockmanx.sfc` under
-`variants/jp/roms/` and run `bash tools/regen.sh jp --no-tests`. The JP path
-uses its checked-in LLE coverage profile as optional AOT input; variants the
-compiler cannot prove remain on the authoritative interpreter fallback.
-`bash tools/regen.sh all` regenerates both regions.
+Rockman X uses the same commands with `--metadata variants/jp/title.json`, its original Japanese ROM and a separate build directory.
 
 ## What "static recompilation" means here
 
