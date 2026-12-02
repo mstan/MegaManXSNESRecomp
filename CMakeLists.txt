@@ -3,19 +3,14 @@ file(STRINGS VERSION MMX_VERSION LIMIT_COUNT 1)
 project(MegaManXSNESRecomp VERSION ${MMX_VERSION} LANGUAGES C CXX)
 # Host-native rendering is the default on every platform. Keep the reference
 # renderer available only through an explicit accuracy selection.
-set(_MMX_RASTER_IMPL_DEFAULT "NATIVE")
 string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _MMX_RASTER_IMPL_PROCESSOR)
-set(MMX_RASTER_IMPL "${_MMX_RASTER_IMPL_DEFAULT}" CACHE STRING "Raster production (LLE or NATIVE)")
-set_property(CACHE MMX_RASTER_IMPL PROPERTY STRINGS LLE NATIVE)
-if(NOT MMX_RASTER_IMPL MATCHES "^(LLE|NATIVE)$")
-    message(FATAL_ERROR "MMX_RASTER_IMPL must be LLE or NATIVE")
+if(SNESRECOMP_ENGINE_PATH STREQUAL "lle")
+    set(MMX_RASTER_IMPL LLE)
+else()
+    set(MMX_RASTER_IMPL NATIVE)
 endif()
 message(STATUS "MMX raster production: ${MMX_RASTER_IMPL}")
-set(MMX_RENDERER_SOURCE src/mmx_renderer.c)
-if(MMX_RASTER_IMPL STREQUAL "NATIVE")
-    set(MMX_RENDERER_SOURCE src/mmx_renderer_native.c)
-endif()
-set_property(SOURCE src/main.c src/mmx_rtl.c tests/mmx_adaptive_state_test.c
+set_property(SOURCE tests/mmx_adaptive_state_test.c
     APPEND PROPERTY COMPILE_DEFINITIONS
     MMX_NATIVE_RASTER=$<STREQUAL:${MMX_RASTER_IMPL},NATIVE>)
 set(CMAKE_C_STANDARD 11)
@@ -140,7 +135,7 @@ function(add_mmx_variant TARGET GEN_DIR CFG_DIR)
         endif()
     endif()
     set(_mmx_sources
-        src/main.c src/mmx_startup.c src/mmx_netplay.c src/mmx_display.c ${MMX_RENDERER_SOURCE} src/mmx_render_assets.c src/mmx_wide_policy.c
+        src/main.c src/mmx_startup.c src/mmx_netplay.c src/mmx_display.c src/mmx_render_assets.c src/mmx_wide_policy.c
         src/mmx_00.c src/gen_stubs.c src/mmx_cpu_infra.c src/mmx_rtl.c
         src/mmx_spc_player.c src/mmx_replay.c src/mods/mmx_diagnostics_plugin.c
         src/mmx_damage.c src/mods/mmx_damage_plugin.c
@@ -162,6 +157,10 @@ function(add_mmx_variant TARGET GEN_DIR CFG_DIR)
         GENERATED_DIR "${GEN_DIR}" CFG_DIR "${CFG_DIR}"
         SOURCES ${_mmx_sources}
         INCLUDE_DIRECTORIES "${RECOMP_UI_ROOT}/src"
+        NATIVE_RENDERER src/mmx_renderer_native.c
+        REFERENCE_RENDERER src/mmx_renderer.c
+        RENDERER_DEFINE MMX_NATIVE_RASTER
+        RENDERER_DEFINITION_SOURCES src/main.c src/mmx_rtl.c
         DEFINITIONS ${ARGN})
     if("${TARGET}" STREQUAL "RockmanXSNESRecomp")
         # JP remains authentic 4:3, with no mod provider.
