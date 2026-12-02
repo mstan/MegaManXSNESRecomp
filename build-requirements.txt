@@ -1,0 +1,2 @@
+# Build-time conversion of the licensed Saber Zero sprite PNGs.
+Pillow==12.3.0
