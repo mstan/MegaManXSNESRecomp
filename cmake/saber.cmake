@@ -89,7 +89,7 @@ else()
 add_custom_command(
     OUTPUT "${_saber_cache}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${_saber_cache_dir}"
-    COMMAND "${Python3_EXECUTABLE}" -I "${_saber_converter}"
+    COMMAND "${Python3_EXECUTABLE}" -B -I "${_saber_converter}"
         --manifest "${_saber_manifest}"
         --source-dir "${_saber_source_dir}"
         --out "${_saber_cache}"
@@ -99,7 +99,7 @@ add_custom_command(
 add_custom_command(
     OUTPUT "${_ride_cache}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${_saber_cache_dir}"
-    COMMAND "${Python3_EXECUTABLE}" -I "${_saber_converter}"
+    COMMAND "${Python3_EXECUTABLE}" -B -I "${_saber_converter}"
         --manifest "${_ride_manifest}"
         --source-dir "${_saber_source_dir}"
         --out "${_ride_cache}"
