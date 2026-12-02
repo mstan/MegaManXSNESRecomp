@@ -1,0 +1,11 @@
+{
+  "executable": "RockmanXSNESRecomp",
+  "name": "Rockman X",
+  "players": 1,
+  "identity": "variants/jp/rom_identity.txt",
+  "mods": "NONE",
+  "widescreen": false,
+  "netplay": false,
+  "cfg_dir": "variants/jp/config",
+  "cover": "recomp/launcher/boxart.tga"
+}

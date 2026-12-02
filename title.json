@@ -1,0 +1,11 @@
+{
+  "executable": "MegaManXSNESRecomp",
+  "name": "Mega Man X",
+  "players": 2,
+  "identity": "rom_identity.txt",
+  "mods": "mods/preloaded",
+  "widescreen": true,
+  "netplay": true,
+  "cfg_dir": "recomp",
+  "cover": "recomp/launcher/boxart.tga"
+}
