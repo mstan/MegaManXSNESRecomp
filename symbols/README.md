@@ -8,8 +8,7 @@ kandowontu. Upstream describes the projects as work in progress.
 This follows the Mario Kart: Super Circuit symbol overlay pattern: pin the
 dependency, verify the ROM, export names and structural facts, and preserve
 reviewed project names. No ROM bytes, assembly source or upstream comments
-are exported. `tools/diz_annotations.py` is shared verbatim across X1-X3;
-changes to this standalone importer should be applied to all three copies.
+are exported. `snesrecomp/tools/diz_annotations.py` is the shared importer; title identity and paths are data in `recomp/diz.json`.
 
 ## Coverage at the pinned revision
 
@@ -50,7 +49,7 @@ host code or reviewed generation hooks are preserved too. Imported C names use `
 and collisions receive deterministic suffixes. RAM/data labels remain in
 the discovery map and generated comments, outside the callable function map.
 
-`tools/regen.sh` adds `/* DIZ: ... */` comments at named basic blocks and
+the shared engine build entry adds `/* DIZ: ... */` comments at named basic blocks and
 constant-address memory accesses. The comment stage asserts that removing
 its comments reproduces the original C exactly. The USA annotations do not
 apply to the Japanese Rockman X variant.
@@ -61,14 +60,14 @@ From the project root, with the matching ROM present:
 
 ```sh
 git submodule update --init third_party/dizProjects
-python tools/diz_annotations.py --game x1
-python tools/diz_annotations.py --game x1 --check
-python tools/diz_annotations.py --query charge
-python tools/diz_annotations.py --query 7E0BCF
-bash tools/regen.sh --no-tests
+python snesrecomp/tools/diz_annotations.py --project-root . --rom /path/to/original.sfc
+python snesrecomp/tools/diz_annotations.py --project-root . --rom /path/to/original.sfc --check
+python snesrecomp/tools/diz_annotations.py --project-root . --query charge
+python snesrecomp/tools/diz_annotations.py --project-root . --query 7E0BCF
+python snesrecomp/tools/build_game.py --title . --rom /path/to/original.sfc --build-dir build --cache ../snes-cache
 ```
 
-Use `--game x2` or `--game x3` in the corresponding project. `--report` prints
+Run from the corresponding title root; `recomp/diz.json` supplies its identity. `--report` prints
 counts without writing. Import and generated annotations verify the ROM
 SHA-1 after stripping a copier header. Upstream `export/info.txt` must match
 the supported ROM revision too.
@@ -80,7 +79,7 @@ upstream or opening a GUI.
 Prepare an independent comparison without the overlay:
 
 ```sh
-python tools/diz_annotations.py --cfg-copy-without-overlay _diz_baseline_cfg
+python snesrecomp/tools/diz_annotations.py --project-root . --cfg-copy-without-overlay _diz_baseline_cfg
 ```
 
 Run the same `v2_emit.py` invocation using that CFG directory, an independent
