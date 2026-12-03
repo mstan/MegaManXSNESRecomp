@@ -36,7 +36,7 @@
     "text": 44,
     "unknown": 51
   },
-  "overlay_symbols": 1402,
+  "overlay_symbols": 1364,
   "instruction_count": 85569,
   "instruction_boundary_mismatches": [
     "02A981"
@@ -24035,13 +24035,13 @@
       "address": "8088A2",
       "name": "lunchSFX",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_80_88A2"
     },
     {
       "address": "8088CD",
       "name": "lunchWeaponSFX",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_80_88CD"
     },
     {
       "address": "8088EC",
@@ -24083,13 +24083,13 @@
       "address": "8094D1",
       "name": "mainGameInit",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_80_94D1"
     },
     {
       "address": "8094D9",
       "name": "initload_d1",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_80_94D9"
     },
     {
       "address": "8094E3",
@@ -24245,13 +24245,13 @@
       "address": "80C93C",
       "name": "checkUpgradeSelect",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_80_C93C"
     },
     {
       "address": "80C94F",
       "name": "getSelecteUpgrade",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_80_C94F"
     },
     {
       "address": "80CA80",
@@ -24293,7 +24293,7 @@
       "address": "80D1ED",
       "name": "mainPlayer_01",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_80_D1ED"
     },
     {
       "address": "80D423",
@@ -25337,13 +25337,13 @@
       "address": "80FFF4",
       "name": "Native_IRQ",
       "kind": "pointer16",
-      "project_name": ""
+      "project_name": "bank_80_FFF4"
     },
     {
       "address": "80FFFE",
       "name": "Emulation_RESET",
       "kind": "pointer16",
-      "project_name": ""
+      "project_name": "bank_80_FFFE"
     },
     {
       "address": "81825D",
@@ -25865,7 +25865,7 @@
       "address": "81B516",
       "name": "eventID_chillPingu_01_main",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_81_B516"
     },
     {
       "address": "81B51B",
@@ -25925,7 +25925,7 @@
       "address": "81C433",
       "name": "eventID_planty_06_main",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_81_C433"
     },
     {
       "address": "81CB06",
@@ -26021,7 +26021,7 @@
       "address": "81DD2D",
       "name": "eventID__12_state_00",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_81_DD2D"
     },
     {
       "address": "81E16B",
@@ -27365,7 +27365,7 @@
       "address": "83B144",
       "name": "eventID_armadillo_14_main",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_83_B144"
     },
     {
       "address": "83B149",
@@ -27377,7 +27377,7 @@
       "address": "83B151",
       "name": "armadillo_14_state_00",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_83_B151"
     },
     {
       "address": "83BBD2",
@@ -27761,7 +27761,7 @@
       "address": "849D50",
       "name": "noArmorHealthReduction",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_84_9D50"
     },
     {
       "address": "849E15",
@@ -27773,7 +27773,7 @@
       "address": "84AADD",
       "name": "bossesLevelBasedChange",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_84_AADD"
     },
     {
       "address": "84AE47",
@@ -30797,7 +30797,7 @@
       "address": "86D362",
       "name": "upgradeCabsleIndexValues",
       "kind": "data8",
-      "project_name": ""
+      "project_name": "bank_86_D362"
     },
     {
       "address": "86D3CD",
@@ -31379,7 +31379,7 @@
       "address": "878A7E",
       "name": "eventID_flammingle_04_main",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_87_8A7E"
     },
     {
       "address": "878A83",
@@ -31397,7 +31397,7 @@
       "address": "8791A7",
       "name": "eventID_mammoth_0c_main",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_87_91A7"
     },
     {
       "address": "8791B0",
@@ -32045,7 +32045,7 @@
       "address": "87D85C",
       "name": "eventID_stormEagle_52_main",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_87_D85C"
     },
     {
       "address": "87D861",
@@ -32303,7 +32303,7 @@
       "address": "88853E",
       "name": "eventID_stingCameleon_0a_main",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_88_853E"
     },
     {
       "address": "888543",
@@ -32405,7 +32405,7 @@
       "address": "889BE1",
       "name": "eventID_sparkMandrill_31_main",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_88_9BE1"
     },
     {
       "address": "889BE6",

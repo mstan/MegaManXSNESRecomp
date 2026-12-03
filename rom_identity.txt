@@ -1,2 +1,7 @@
+display_name = Mega Man X
 rom_file = mmx.sfc
+expected_crc32 = ded53c64
 expected_sha256 = b8f70a6e7fb93819f79693578887e2c11e196bdf1ac6ddc7cb924b1ad0be2d32
+mapping = lorom
+region = USA
+game_id = megaman-x-us

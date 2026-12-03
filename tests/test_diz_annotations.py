@@ -1,10 +1,12 @@
 """Contracts that keep disassembly annotations independent of execution."""
 import importlib.util
+import json
 from pathlib import Path
 import tempfile
 import unittest
 
-TOOL = Path(__file__).resolve().parents[1] / "tools/diz_annotations.py"
+TITLE = Path(__file__).resolve().parents[1]
+TOOL = TITLE / "snesrecomp/tools/diz_annotations.py"
 SPEC = importlib.util.spec_from_file_location("diz_annotations", TOOL)
 diz = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(diz)
@@ -21,7 +23,8 @@ class DizAnnotationsTests(unittest.TestCase):
             path.write_bytes(b"h" * 512 + b"r" * 0x8000)
             self.assertEqual(diz.clean_rom(path), b"r" * 0x8000)
         with self.assertRaisesRegex(ValueError, "SHA-1 mismatch"):
-            diz.verify_rom(b"wrong ROM", diz.GAMES["x1"][3])
+            expected = json.loads((TITLE / "recomp/diz.json").read_text())["rom_sha1"]
+            diz.verify_rom(b"wrong ROM", expected)
 
     def test_lorom_aliases_never_turn_wram_into_rom(self):
         self.assertEqual(diz.offset_for(0x808007, 0x180000), 7)
