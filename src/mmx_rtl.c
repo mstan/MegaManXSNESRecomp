@@ -902,6 +902,7 @@ void MmxSchedulerTick(void) {
 }
 
 void MmxDrawPpuFrame(void) {
+  const bool capture = g_mmx_custom_renderer && PpuPixelsRequested();
   SimpleHdma hdma_chans[3];
 
   Dma *dma = g_dma;
@@ -917,11 +918,11 @@ void MmxDrawPpuFrame(void) {
 
   int trigger = g_snes->vIrqEnabled ? g_snes->vTimer + 1 : -1;
 
-  if (g_mmx_custom_renderer) MmxRendererBeginHardwareRaster(g_ppu);
+  if (capture) MmxRendererBeginHardwareRaster(g_ppu);
   for (int i = 0; i <= 224; i++) {
-    if (g_mmx_custom_renderer) MmxRendererCaptureLine(g_ppu, i);
+    if (capture) MmxRendererCaptureLine(g_ppu, i);
 #if MMX_NATIVE_RASTER
-    if (g_mmx_custom_renderer && MmxRendererClaimNativeLine(g_ppu, (unsigned)i))
+    if (capture && MmxRendererClaimNativeLine(g_ppu, (unsigned)i))
       ppu_runLineState(g_ppu, i);
     else
 #endif
@@ -944,11 +945,11 @@ void MmxDrawPpuFrame(void) {
       I_IRQ(&g_cpu);
       /* IRQs may run native mod hooks as well as ordinary PPU port writes.
        * Recompare VRAM even when no observed port write incremented its count. */
-      MmxRendererHardwareVramChanged();
+      if (capture) MmxRendererHardwareVramChanged();
       trigger = g_snes->vIrqEnabled ? g_snes->vTimer + 1 : -1;
     }
   }
-  MmxRendererEndHardwareRaster();
+  if (capture) MmxRendererEndHardwareRaster();
 }
 
 void RunOneFrameOfGame(void) {

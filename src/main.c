@@ -207,7 +207,6 @@ static int MmxDrawFrame(uint8_t *dst, size_t pitch, const uint8_t *field,
     bool ready=s_composed_ready && s_composed_split &&
         s_composed_view.width==g_mmx_custom_view.width &&
         s_composed_view.extra==g_mmx_custom_view.extra && s_composed_hud==g_mmx_custom_hud;
-    s_composed_ready=false;
     if(s_render_valid && ready) {RtlWidescreenPresent(dst,pitch,(const uint8_t *)output,w,h);return 1;}
 #endif
     if(s_render_valid && MmxRendererDrawLocalPair(dst,pitch,g_mmx_custom_view,g_mmx_custom_hud)) return 1;
@@ -223,7 +222,6 @@ static int MmxDrawFrame(uint8_t *dst, size_t pitch, const uint8_t *field,
 #if MMX_NATIVE_RASTER
   ready=s_composed_ready && !s_composed_split && s_composed_view.width==g_mmx_custom_view.width &&
       s_composed_view.extra==g_mmx_custom_view.extra && s_composed_hud==g_mmx_custom_hud;
-  s_composed_ready=false;
 #endif
   if (!s_render_valid || (!ready && !MmxRendererDraw(output, g_mmx_custom_view, g_mmx_custom_hud))) {
     memset(output, 0, (size_t)w * h * sizeof(*output));
