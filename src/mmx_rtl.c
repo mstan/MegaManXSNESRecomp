@@ -394,7 +394,7 @@ void mmx_host_yield(uint8_t countdown) {
 typedef struct MmxSavChunk {
   uint32_t magic, version;
   MmxSlotCpuSave main_cpu;              /* g_cpu arch regs at save (main ctx) */
-  uint8_t  occupied[MMX_NSLOTS];        /* fiber existed at save */
+  uint8_t  occupied[MMX_NSLOTS];        /* live fiber or deferred resume */
   uint16_t fiber_pc[MMX_NSLOTS];
   uint8_t  prev_state[MMX_NSLOTS];
   uint8_t  yield_cd[MMX_NSLOTS];
@@ -441,7 +441,7 @@ void MmxStateSaveExtra(struct SaveLoadInfo *sli) {
   c.version = MMX_SAV_CHUNK_VERSION;
   mmx_save_cpu(&c.main_cpu, &g_cpu);
   for (int i = 0; i < MMX_NSLOTS; i++) {
-    c.occupied[i]    = (g_slot_fiber[i] != NULL);
+    c.occupied[i]    = (g_slot_fiber[i] != NULL) || g_slot_resume_pending[i];
     c.fiber_pc[i]    = g_slot_fiber_pc[i];
     c.prev_state[i]  = g_slot_prev_state[i];
     c.yield_cd[i]    = g_slot_yield_cd[i];
@@ -719,9 +719,11 @@ void MmxOnStateLoaded(uint32_t version) {
     g_slot_saved_state[i] = c->saved_state[i];
     g_slot_resume[i]      = c->resume[i];
     g_slot_resume_pending[i] = (uint8_t)(c->occupied[i] && c->resume[i].valid);
-    if (c->occupied[i] && !c->resume[i].valid)
-      fprintf(stderr, "[mmx_state] slot %d occupied but no resume ctx — task "
-              "will RESTART at entry $%04X\n", i, c->fiber_pc[i]);
+    if (g_ram[0x30 + (i << 4)] && !g_slot_resume_pending[i])
+      fprintf(stderr, "[mmx_state] slot %d has no resume ctx — task "
+              "will RESTART at entry $%04X (state=%u wait=%u)\n", i,
+              c->fiber_pc[i] ? c->fiber_pc[i] : mmx_slot_handler_from_ram(i << 4),
+              g_ram[0x30 + (i << 4)], g_ram[0x31 + (i << 4)]);
     /* Resume path: the dispatch installs g_slot_saved_state into g_cpu, so
      * point it at the resume registers (frame already consumed). */
     if (g_slot_resume_pending[i]) {
@@ -831,6 +833,17 @@ void MmxSchedulerTick(void) {
        * flagged resume-pending (by the state-load hook) gets the interp
        * resume entry instead of a fresh task start. */
       int resuming = g_slot_resume_pending[slot_idx] && g_slot_resume[slot_idx].valid;
+      if (!resuming) {
+        /* An entry PC requires entry registers, even if a previous fiber left
+         * a mid-task save. Reusing its S makes every restart grow the stack. */
+        if (!fresh_install && g_slot_saved_state[slot_idx].saved)
+          fprintf(stderr, "[mmx_sched] slot %u RESTART at entry $%04X "
+                  "(saved S=$%04X base S=$%04X)\n", slot_idx, handler,
+                  g_slot_saved_state[slot_idx].S, g_slot_base_s[slot_idx]);
+        g_slot_saved_state[slot_idx].saved = 0;
+        g_slot_resume[slot_idx].valid = 0;
+        g_slot_resume_pending[slot_idx] = 0;
+      }
       g_slot_fiber[slot_idx] = CreateFiber(
           1024 * 1024,
           resuming ? mmx_fiber_resume_entry : mmx_fiber_entry,
@@ -847,8 +860,10 @@ void MmxSchedulerTick(void) {
      * retain their own saved CPU state. */
     mmx_save_cpu(&g_saved_scheduler_state, &g_cpu);
     if (!g_slot_saved_state[slot_idx].saved) {
-      uint16_t stack=(uint16_t)g_ram[(0x36+x)&0xffff]
-                     |((uint16_t)g_ram[(0x37+x)&0xffff]<<8);
+      uint16_t stack = g_slot_base_s[slot_idx];
+      if (fresh_install || !stack)
+        stack=(uint16_t)g_ram[(0x36+x)&0xffff]
+              |((uint16_t)g_ram[(0x37+x)&0xffff]<<8);
       mmx_seed_task_cpu(&g_slot_saved_state[slot_idx],&g_cpu,x,stack);
       /* Latch the task's base stack now: $36/$37 is scheduler scratch between
        * dispatches, so this is the only authoritative read (mirrors the
