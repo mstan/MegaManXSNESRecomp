@@ -1,7 +1,17 @@
 #include "common_cpu_infra.h"
 #include "mmx_rtl.h"
+#include "mmx_renderer.h"
 #include "diagnostics/replay_session.h"
 #include "mmx_coop_view.h"
+
+/* Sprite queues belong to each guest frame, including run-ahead speculation.
+ * The host callback runs only once before all those frames, and a rollback
+ * load clears its transient queues after the completed picture is copied. */
+static bool MmxFrameBegin(uint32_t *inputs) {
+  if (!SnesReplaySessionBegin(inputs)) return false;
+  if (g_mmx_custom_renderer) MmxRendererLatchSprites();
+  return true;
+}
 
 static void MmxFrameEnd(void) {
   MmxCoopState coop=MmxCoopGetState();
@@ -34,6 +44,6 @@ const RtlGameInfo kMmxGameInfo = {
   .state_load_extra = &MmxStateLoadExtra,
   .on_state_loaded = &MmxOnStateLoaded,
   .hardware_reset = &MmxOnHardwareReset,
-  .frame_begin = &SnesReplaySessionBegin,
+  .frame_begin = &MmxFrameBegin,
   .frame_end = &MmxFrameEnd,
 };

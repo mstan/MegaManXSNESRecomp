@@ -126,7 +126,6 @@ static void MmxBeforeFrame(void) {
     MmxBossRushHostFrame();
   }
   MmxRendererHoldFrame(MmxCoopTransitionActive());
-  if (g_mmx_custom_renderer) MmxRendererLatchSprites();
 }
 static void MmxResetRenderer(void) {
   MmxKncBugfixReset();
