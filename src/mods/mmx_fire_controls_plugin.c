@@ -27,11 +27,9 @@ static void armor_fire_intent(const uint8_t *ram,bool ready,bool *held,bool *pre
   if(!MmxZeroActive())fire_intent(ready,held,pressed);
 }
 
-static void shot_read(CpuState *cpu,uint32_t pc) {
+unsigned MmxFireControlsShotRead(CpuState *cpu,unsigned original,bool held_read) {
   if((!auto_charge_enabled && !rapid_fire_enabled) || cpu->D!=0xba8 ||
-      MmxZeroActive() || MmxWeaponsGetState().weapon || MmxArmorOwnsFireInput())return;
-  pc&=0x7fffff;
-  bool held_read=pc==0x01984c || pc==0x01985b || pc==0x01988c;
+      MmxZeroActive() || MmxWeaponsGetState().weapon || MmxArmorOwnsFireInput())return original;
   bool held=(g_ram[0xbdf]&64)!=0,pressed=(g_ram[0xbe3]&64)!=0;
   bool ready=!g_ram[0xbdb] &&
       (MmxArmorEnabled()?MmxArmorBusterReady():g_ram[0xc00]==4);
@@ -39,16 +37,22 @@ static void shot_read(CpuState *cpu,uint32_t pc) {
    * weapons too, but never turns their charge path into a held charge. */
   if(!held_read || !g_ram[0xbdb])fire_intent(ready,&held,&pressed);
   else if(rapid_fire_enabled)held=false;
-  unsigned value=(cpu->A&255&~64u)|((held_read?held:pressed)?64u:0u);
+  return (original&~64u)|((held_read?held:pressed)?64u:0u);
+}
+
+static void shot_read(CpuState *cpu,uint32_t pc) {
+  pc&=0x7fffff;
+  bool held_read=pc==0x01984c || pc==0x01985b || pc==0x01988c;
+  unsigned value=MmxFireControlsShotRead(cpu,cpu->A&255,held_read);
   cpu->A=(cpu->A&0xff00)|value;
   cpu->_flag_Z=!value;cpu->_flag_N=(value&128)!=0;
   cpu->P=(cpu->P&~0x82)|(cpu->_flag_Z?2:0)|(cpu->_flag_N?128:0);
 }
 
 static bool register_hooks(void) {
-  /* These boundaries follow the native mapped-input LDA. The shared mutable
-   * hook registry invokes the same callback from compiled and reference code;
-   * no replacement game instructions or separate generated pass are needed. */
+  /* Reference execution reaches these post-LDA instruction boundaries.
+   * Compiled blocks read the same helper at the LDA itself: these PCs may
+   * otherwise lie inside a block with no mutable-hook boundary. */
   static const uint32_t sites[]={
     0x01984c,0x01985b,0x01988c,
     0x018332,0x0183c0,0x018430,0x0184b8,0x018562,0x01862f,
