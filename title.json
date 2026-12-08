@@ -11,6 +11,11 @@
   "payload": [
     {
       "source": "title",
+      "path": "assets/project-zero/NOTICE.txt",
+      "destination": "licenses/project-zero/NOTICE.txt"
+    },
+    {
+      "source": "title",
       "path": "assets/saber-zero/CREDITS.md",
       "destination": "licenses/saber-zero/CREDITS.md"
     }
