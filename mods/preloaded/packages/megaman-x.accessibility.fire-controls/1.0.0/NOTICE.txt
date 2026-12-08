@@ -1,0 +1,4 @@
+These native X1 firing controls were independently implemented for this project.
+Behavioral reference: llethas, Mega Man X SA-1 Plus v2.1.0,
+https://github.com/llethas/mmx_sa-1_plus
+No reference ASM, IPS patches or ROM graphics are distributed in this package.
