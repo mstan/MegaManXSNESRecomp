@@ -36,7 +36,7 @@
     "text": 44,
     "unknown": 51
   },
-  "overlay_symbols": 1364,
+  "overlay_symbols": 1356,
   "instruction_count": 85569,
   "instruction_boundary_mismatches": [
     "02A981"
@@ -25361,7 +25361,7 @@
       "address": "8182EE",
       "name": "playerState_idle_00",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_81_82EE"
     },
     {
       "address": "81839D",
@@ -25673,19 +25673,19 @@
       "address": "81984A",
       "name": "weaponCharge00",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_81_984A"
     },
     {
       "address": "819859",
       "name": "weaponCharge01",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_81_9859"
     },
     {
       "address": "81988A",
       "name": "weaponCharge03",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_81_988A"
     },
     {
       "address": "8198DF",

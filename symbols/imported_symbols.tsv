@@ -4218,7 +4218,7 @@ address	kind	name	project_name
 80FFFE	pointer16	Emulation_RESET	bank_80_FFFE
 81825D	opcode	playerProcessing	-
 8182A6	pointer16	playerState	-
-8182EE	opcode	playerState_idle_00	-
+8182EE	opcode	playerState_idle_00	bank_81_82EE
 81839D	opcode	playerState_direction_02	-
 818408	opcode	playerState_walk_04	-
 818486	opcode	playerState_acending_06	-
@@ -4270,9 +4270,9 @@ address	kind	name	project_name
 8197EE	opcode	startChargeWeapon	-
 8197FC	opcode	clearWeaponCharge	-
 819802	opcode	endChargeUpgrades	-
-81984A	opcode	weaponCharge00	-
-819859	opcode	weaponCharge01	-
-81988A	opcode	weaponCharge03	-
+81984A	opcode	weaponCharge00	bank_81_984A
+819859	opcode	weaponCharge01	bank_81_9859
+81988A	opcode	weaponCharge03	bank_81_988A
 8198DF	opcode	weaponChargeBEQ_testes	-
 819934	opcode	player_action_speed_handler	-
 819C15	opcode	dashSpwnDustClouds	-
