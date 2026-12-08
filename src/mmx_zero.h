@@ -16,7 +16,7 @@ typedef struct MmxZeroLegacyIntent {
   bool held, pressed, released;
 } MmxZeroLegacyIntent;
 typedef struct MmxZeroExtension {
-  void (*pre_player)(uint8_t *ram);                 /* $815C, before SlideTick */
+  void (*pre_player)(uint8_t *ram);                 /* Zero $8151, before native repeat; X $815C */
   void (*player_end)(uint8_t *ram);                 /* $8165, after MmxZeroPlayerEnd */
   unsigned (*weapon_tick)(uint8_t *ram, unsigned d, unsigned value);
   unsigned (*damage)(uint8_t *ram, unsigned d, unsigned x, unsigned value);

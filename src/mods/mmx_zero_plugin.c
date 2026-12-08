@@ -96,8 +96,12 @@ static void hook(CpuState *cpu, uint32_t pc) {
       cpu->P = (cpu->P & ~0x82) | (cpu->_flag_Z ? 2 : 0) | (cpu->_flag_N ? 128 : 0);
       break;
     }
+    case 0x018151:
+      /* X1 repeats Fire Wave between input remapping and player dispatch. */
+      if (g_ram[0xbaa] != 0x40 && MmxZeroActive()) MmxZeroExtPrePlayer(g_ram);
+      break;
     case 0x01815c:
-      MmxZeroExtPrePlayer(g_ram);
+      if (!MmxZeroActive()) MmxZeroExtPrePlayer(g_ram);
       MmxZeroSlideTick(g_ram);
       MmxZeroMovementTick(g_ram);
       MmxWeaponsPlayerTick(g_ram);
@@ -224,7 +228,7 @@ void MmxZeroRegisterHooks(void) {
   MmxArmorSetTerrainQuery(zero_terrain_solid);
   const unsigned pcs[] = {0x00bb12, 0x009dca, 0x00d6a7, 0x00d76a, 0x01971f, 0x019796, 0x0198ff,
                           0x019ea8, 0x019eae, 0x019ef9, 0x019f59, 0x0499a7,
-                          0x01815c, 0x018165, 0x019d47, 0x0194af, 0x00d3e7, 0x00d4f4, 0x00d511, 0x049e1d, 0x049e3a, 0x049e45, 0x049e76, 0x049c19, 0x048f07, 0x048eea, 0x018b04, 0x0491dc, 0x02823e,
+                          0x018151, 0x01815c, 0x018165, 0x019d47, 0x0194af, 0x00d3e7, 0x00d4f4, 0x00d511, 0x049e1d, 0x049e3a, 0x049e45, 0x049e76, 0x049c19, 0x048f07, 0x048eea, 0x018b04, 0x0491dc, 0x02823e,
                           0x01898e, 0x018999, 0x018965,
                           0x028403,0x03958f,0x039dcf,
                           0x01a57d,0x038b6f,0x038d87,0x038ed7,0x03951d,0x039841,0x039993,0x03a3cd,

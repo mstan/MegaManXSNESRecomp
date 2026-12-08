@@ -13,7 +13,7 @@ MUZZLE_PCS = {0x81a566, 0x81a578, 0x838b6a, 0x838d82, 0x838eb4,
 ORIGIN_PCS = {0x8283ed: 1, 0x83958c: 0, 0x839dc5: 1}
 RESPONSE_BLOCKS = {0x849e15, 0x049e15}
 RESPONSE_PCS = {0x849e45, 0x049e45}
-REQUIRED = PCS | MUZZLE_PCS | ORIGIN_PCS.keys() | RESPONSE_PCS | {0x009da6, 0x81815c, 0x818165, 0x00d3e5, 0x849e15, 0x849e3a, 0x849e73, 0x849c16, 0x848f07, 0x848eea, 0x8491db, 0x82823e, 0x8194af, 0x818ae8}
+REQUIRED = PCS | MUZZLE_PCS | ORIGIN_PCS.keys() | RESPONSE_PCS | {0x009da6, 0x818151, 0x81815c, 0x818165, 0x00d3e5, 0x849e15, 0x849e3a, 0x849e73, 0x849c16, 0x848f07, 0x848eea, 0x8491db, 0x82823e, 0x8194af, 0x818ae8}
 OPTIONAL = {0x00d4f2, 0x00d50f}  # Current enemy loops run through the interpreter.
 REQUIRED |= {0x049e15, 0x049e3a}  # Compiled low-bank mirror of native contact.
 # Dash exits that would stand Zero up, and the dash blocks that continue it.
@@ -119,8 +119,12 @@ def apply(text):
         if pc == 0x81a062 and 'cpu->coprocessor_master_cycles = cpu->master_cycles;' in line:
             output.append(f'    {MARKER} {{ extern uint8_t g_ram[0x20000]; extern void MmxHadoukenInput(uint8_t *); MmxHadoukenInput(g_ram); }}\n')
             found.add(pc)
+        # Remap active Zero before the native Fire Wave repeat handler.
+        if pc == 0x818151 and 'cpu->coprocessor_master_cycles = cpu->master_cycles;' in line:
+            output.append(f'    {MARKER} {{ extern uint8_t g_ram[0x20000]; extern bool MmxZeroActive(void); extern void MmxZeroExtPrePlayer(uint8_t *); if (g_ram[0xbaa] != 0x40 && MmxZeroActive()) MmxZeroExtPrePlayer(g_ram); }}\n')
+            found.add(pc)
         if pc == 0x81815c and 'cpu->coprocessor_master_cycles = cpu->master_cycles;' in line:
-            output.append(f'    {MARKER} {{ extern uint8_t g_ram[0x20000]; extern void MmxZeroExtPrePlayer(uint8_t *); extern void MmxZeroSlideTick(uint8_t *); extern void MmxZeroMovementTick(uint8_t *); extern void MmxZeroPlayerTick(uint8_t *); extern void MmxWeaponsPlayerTick(uint8_t *); extern bool MmxWeaponsCombatActive(void); MmxZeroExtPrePlayer(g_ram); MmxZeroSlideTick(g_ram); MmxZeroMovementTick(g_ram); MmxWeaponsPlayerTick(g_ram); if (!MmxWeaponsCombatActive()) MmxZeroPlayerTick(g_ram); }}\n')
+            output.append(f'    {MARKER} {{ extern uint8_t g_ram[0x20000]; extern bool MmxZeroActive(void); extern void MmxZeroExtPrePlayer(uint8_t *); extern void MmxZeroSlideTick(uint8_t *); extern void MmxZeroMovementTick(uint8_t *); extern void MmxZeroPlayerTick(uint8_t *); extern void MmxWeaponsPlayerTick(uint8_t *); extern bool MmxWeaponsCombatActive(void); if (!MmxZeroActive()) MmxZeroExtPrePlayer(g_ram); MmxZeroSlideTick(g_ram); MmxZeroMovementTick(g_ram); MmxWeaponsPlayerTick(g_ram); if (!MmxWeaponsCombatActive()) MmxZeroPlayerTick(g_ram); }}\n')
             found.add(pc)
         if pc in SLIDE_PCS and 'cpu->coprocessor_master_cycles = cpu->master_cycles;' in line:
             output.append(f'    {MARKER} {{ extern uint8_t g_ram[0x20000]; extern bool MmxZeroSlideHold(uint8_t *, unsigned); if (MmxZeroSlideHold(g_ram, 0x{pc:06x})) goto L_{SLIDE_PCS[pc]}_{mode}; }}\n')
