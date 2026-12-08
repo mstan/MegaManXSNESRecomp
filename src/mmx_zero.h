@@ -16,7 +16,7 @@ typedef struct MmxZeroLegacyIntent {
   bool held, pressed, released;
 } MmxZeroLegacyIntent;
 typedef struct MmxZeroExtension {
-  void (*pre_player)(uint8_t *ram);                 /* $815C, before SlideTick */
+  void (*pre_player)(uint8_t *ram);                 /* Zero $8151, before native repeat; X $815C */
   void (*player_end)(uint8_t *ram);                 /* $8165, after MmxZeroPlayerEnd */
   unsigned (*weapon_tick)(uint8_t *ram, unsigned d, unsigned value);
   unsigned (*damage)(uint8_t *ram, unsigned d, unsigned x, unsigned value);
@@ -93,6 +93,8 @@ const uint8_t *MmxZeroMenuPose(void);
 /* Original X3 BGR555 badge pixel; -2 is transparent, -1 retains native art. */
 int MmxZeroHudColor(unsigned x, unsigned y);
 void MmxZeroSetCollisionRom(uint8_t *rom, size_t size);
+/* After native BG1 map expansion, before its first tile uploads. */
+void MmxZeroPrepareStageMap(uint8_t ram[0x20000]);
 /* Terrain solidity for wall/ceiling probes (not one-way floors or slopes). */
 void MmxZeroSetTerrainQuery(bool (*solid)(const uint8_t *ram, int x, int y));
 /* True at a dash exit ($81:898E/8999/8965) when Zero must keep sliding. */

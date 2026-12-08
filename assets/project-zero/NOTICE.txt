@@ -1,0 +1,9 @@
+Mega Man X: Project Zero v1.0 character artwork by CF, Falchion22 and
+Programer Peru. Project page: https://www.romhacking.net/hacks/8167/
+Character art credits also go to cerberus-rack, brongaa12, Kensuyjin33 and
+fallensoldier420.
+
+These indexed source sheets preserve the existing bundled X1 Zero character
+and shared Zero health badge. tools/pack_project_zero.py produces the reviewed
+character-only MMXPZ001 pack from these sheets and source.json. The original
+developer importer remains tools/mmx_project_zero_pack.cpp.

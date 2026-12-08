@@ -21,6 +21,7 @@ rom.cfg
 smw_assets.dat
 zero-x3.bin
 /assets/*
+!/assets/project-zero/
 
 # Save files
 saves/
@@ -73,6 +74,7 @@ hw_trace.log
 *.bmp
 *.png
 !docs/screenshots/*.png
+!/assets/project-zero/*.png
 
 # Curated triage evidence — tracked despite *.png above.
 !issue-screenshots/

@@ -11,6 +11,7 @@ INCLUDE = '#include "snes/interp_bridge.h" /*MMX-NATIVE-HOOK-INCLUDE*/\n'
 ZERO_EFFECTS = {
     0x00d6a7: ('MmxRendererObserveObject',),
     0x00d76a: ('MmxRendererRecordPiece',),
+    0x018151: ('MmxZeroActive', 'MmxZeroExtPrePlayer'),
     0x01815c: ('MmxZeroExtPrePlayer', 'MmxZeroSlideTick', 'MmxZeroMovementTick',
                'MmxWeaponsPlayerTick', 'MmxWeaponsCombatActive', 'MmxZeroPlayerTick'),
     0x018165: ('MmxZeroPlayerEnd', 'MmxZeroExtPlayerEnd'),
