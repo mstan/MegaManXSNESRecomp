@@ -38,6 +38,7 @@ uint32_t MmxGameplayQolApplyOpcode(CpuState *cpu,uint32_t pc) {
     /* Preserve the native wall-boost lockout and its dash-jump flag. The
      * continuation chooses the wall side and signs the horizontal velocity. */
     g_ram[0xbfd]=16;
+    cpu->X=16;
     cpu->A=0x0375;
     cpu->_flag_Z=cpu->_flag_N=0;cpu->P&=(uint8_t)~0x82;
     return bank|0x8789;
