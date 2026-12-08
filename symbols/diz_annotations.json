@@ -36,7 +36,7 @@
     "text": 44,
     "unknown": 51
   },
-  "overlay_symbols": 1356,
+  "overlay_symbols": 1354,
   "instruction_count": 85569,
   "instruction_boundary_mismatches": [
     "02A981"
@@ -25625,7 +25625,7 @@
       "address": "8195EC",
       "name": "player_initJump",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_81_95EC"
     },
     {
       "address": "819662",

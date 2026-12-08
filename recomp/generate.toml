@@ -34,6 +34,9 @@ args = ["--gen-dir", "{out_dir}"]
 script = "tools/apply_fire_controls.py"
 args = ["--gen-dir", "{out_dir}"]
 [[postprocess]]
+script = "tools/apply_gameplay_qol.py"
+args = ["--gen-dir", "{out_dir}"]
+[[postprocess]]
 script = "tools/apply_native_hooks.py"
 args = ["--gen-dir", "{out_dir}"]
 [[postprocess]]

@@ -1,0 +1,5 @@
+These native X1 gameplay options were independently implemented for this project.
+Behavioral reference: llethas, Mega Man X SA-1 Plus v2.1.0,
+https://github.com/llethas/mmx_sa-1_plus
+Its documentation credits Justin3009 for the wall-jump work.
+No reference ASM, IPS patches or ROM graphics are distributed in this package.

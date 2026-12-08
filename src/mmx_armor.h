@@ -49,6 +49,8 @@ void MmxArmorSetState(MmxArmorState value);
 void MmxArmorResetState(void);
 unsigned MmxArmorUpgradeBits(unsigned pc, unsigned original);
 void MmxArmorPrePlayer(uint8_t *ram);
+/* An accepted native ground jump used its boosted-dash continuation. */
+void MmxArmorMarkDashJump(void);
 void MmxArmorPlayerEnd(uint8_t *ram);
 void MmxArmorPlayerMotion(uint8_t *ram, unsigned object);
 void MmxArmorSetBusterQuery(bool (*query)(void));

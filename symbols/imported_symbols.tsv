@@ -4262,7 +4262,7 @@ address	kind	name	project_name
 819540	opcode	runPlayerAnimation	-
 819592	opcode	updateArmoreDash	-
 8195B4	opcode	playerKneelAnim	-
-8195EC	opcode	player_initJump	-
+8195EC	opcode	player_initJump	bank_81_95EC
 819662	opcode	cancleDash	-
 819713	opcode	endPlayerDash	-
 819777	opcode	dashInit_checks	-
