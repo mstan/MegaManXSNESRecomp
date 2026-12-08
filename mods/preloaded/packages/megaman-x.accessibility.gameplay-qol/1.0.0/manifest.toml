@@ -1,0 +1,53 @@
+format_version = 1
+id = "megaman-x.accessibility.gameplay-qol"
+version = "1.0.0"
+name = "Mega Man X Gameplay Convenience"
+author = "mstan"
+description = "Optional stage, Sub-Tank and held-Dash jump conveniences."
+license = "MIT"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "megaman-x-us"
+rom_sha256 = "b8f70a6e7fb93819f79693578887e2c11e196bdf1ac6ddc7cb924b1ad0be2d32"
+
+[[feature]]
+id = "sub_tank"
+name = "Preserve Sub-Tank Energy"
+description = "Stop using a Sub Tank when health is full, keeping its unused energy."
+group = "Accessibility"
+default_enabled = false
+[[plugin]]
+feature = "sub_tank"
+id = "megaman-x.qol.sub-tank"
+
+[[feature]]
+id = "escape"
+name = "Exit Unbeaten Stages"
+description = "Use the pause menu's Escape Unit in uncleared Maverick and fortress stages after the opening mission. Keeps normal password and progression behavior; Boss Rush retains its existing exit rules."
+group = "Accessibility"
+default_enabled = false
+[[plugin]]
+feature = "escape"
+id = "megaman-x.qol.escape"
+
+[[feature]]
+id = "wall_jump"
+name = "Hold Dash for Boosted Wall Jumps"
+description = "Hold the mapped Dash action when X jumps off a wall for the boosted push. Requires the leg upgrade."
+group = "Movement"
+default_enabled = false
+[[plugin]]
+feature = "wall_jump"
+id = "megaman-x.qol.wall-jump"
+
+[[feature]]
+id = "ground_jump"
+name = "Hold Dash for Boosted Ground Jumps"
+description = "Hold the mapped Dash action when X jumps from the ground for a dash jump, without a fresh Dash press. Requires the leg upgrade."
+group = "Movement"
+default_enabled = false
+[[plugin]]
+feature = "ground_jump"
+id = "megaman-x.qol.ground-jump"

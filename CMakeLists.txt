@@ -134,7 +134,7 @@ function(add_mmx_variant TARGET GEN_DIR CFG_DIR)
         src/mmx_damage.c src/mods/mmx_damage_plugin.c
         src/mods/mmx_widescreen_plugin.c src/mods/mmx_msu1_plugin.c
         src/mods/mmx_hadouken_plugin.c src/mods/mmx_password_plugin.c src/mods/mmx_boss_rush_plugin.c src/mmx_password_save.cpp
-        src/mods/mmx_fire_controls_plugin.c
+        src/mods/mmx_fire_controls_plugin.c src/mods/mmx_gameplay_qol_plugin.c
         src/mods/mmx_zero_plugin.c src/mods/mmx_armor_plugin.c src/mmx_zero.c src/mmx_armor.c src/mmx_armor_launcher.c src/mmx_weapons.c src/mmx_weapon_combat.c src/mmx_knc_bugfix.c src/mmx_coop.c src/mmx_coop_view.c
         src/mmx_hitbox_overlay.c
         src/mmx_boss_rush.c src/mmx_boss_rush_audio.c src/mmx_boss_rush_runtime.c src/mmx_boss_rush_draw.c src/mmx_boss_rush_score.cpp

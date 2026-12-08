@@ -332,6 +332,9 @@ static void dash_recovery(uint8_t *r) {
   state.anim_group=state.dash_up && g;
   animation_record(state.anim_group?word(g->animation+0x21*2):word(animation+source_sequence(0x38)*2));
 }
+void MmxArmorMarkDashJump(void) {
+  if(pack && !MmxZeroActive())state.dash_jump=1;
+}
 void MmxArmorPrePlayer(uint8_t *r) {
   if(!pack || !r || MmxZeroActive())return;
   if(r[0xd1]!=2) {MmxArmorResetState();return;}
