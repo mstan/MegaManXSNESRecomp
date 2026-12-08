@@ -24,10 +24,12 @@ uint32_t MmxGameplayQolApplyOpcode(CpuState *cpu,uint32_t pc) {
       (g_ram[0xbcf]&127)>=g_ram[0x1f9a])
     return bank|0xc767; /* Native menu cleanup, before another tank decrement. */
   if(pc==0x00c93f && (features&EXIT_UNBEATEN_STAGE)) {
+    unsigned stage=g_ram[0x1f7a];
+    if(!stage || stage>=13)return 0;
     /* The Boss Rush veto runs at the earlier C93C entry. Only report an
      * available Escape Unit; confirmation, fade and progress remain native. */
     cpu->A=(cpu->A&0xff00)|64;
-    cpu->X=(uint16_t)((g_ram[0x1f7a]*2)&255);
+    cpu->X=(uint16_t)(stage*2);
     cpu->_flag_Z=cpu->_flag_N=cpu->_flag_C=0;
     cpu->P&=(uint8_t)~0x83;
     return bank|0xc94e;

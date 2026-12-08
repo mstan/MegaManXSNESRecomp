@@ -25,7 +25,7 @@ id = "megaman-x.qol.sub-tank"
 [[feature]]
 id = "escape"
 name = "Exit Unbeaten Stages"
-description = "Use the pause menu's Escape Unit before defeating the boss, including intro and fortress stages. Does not mark a stage cleared or end a Boss Rush run."
+description = "Use the pause menu's Escape Unit in uncleared Maverick and fortress stages after the opening mission. Keeps normal password and progression behavior; Boss Rush retains its existing exit rules."
 group = "Accessibility"
 default_enabled = false
 [[plugin]]
