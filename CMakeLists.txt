@@ -86,15 +86,23 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/mmx_default_config.h"
 # banks and funcs.h. Missing optional JP output does not block a USA build.
 set(MMX_PROJECT_ZERO_ASSET_PACK "$ENV{MMX_PROJECT_ZERO_ASSET_PACK}" CACHE FILEPATH
     "Prebuilt Project Zero character asset pack for the USA executable")
-set(mmx_project_zero_embedded "${CMAKE_CURRENT_BINARY_DIR}/generated/mmx_project_zero_embedded.c")
-set(mmx_project_zero_inputs tools/embed_project_zero.py)
-if(MMX_PROJECT_ZERO_ASSET_PACK)
-    list(APPEND mmx_project_zero_inputs "${MMX_PROJECT_ZERO_ASSET_PACK}")
+set(_mmx_project_zero_pack "${MMX_PROJECT_ZERO_ASSET_PACK}")
+if(NOT _mmx_project_zero_pack)
+    set(_mmx_project_zero_pack "${CMAKE_CURRENT_BINARY_DIR}/cache/mmx-source/project-zero-v1.bin")
+    add_custom_command(OUTPUT "${_mmx_project_zero_pack}"
+        COMMAND "${Python3_EXECUTABLE}" -B -I
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/pack_project_zero.py"
+            --source-dir "${CMAKE_CURRENT_SOURCE_DIR}/assets/project-zero"
+            --out "${_mmx_project_zero_pack}"
+        DEPENDS tools/pack_project_zero.py assets/project-zero/source.json
+            assets/project-zero/sprites.png assets/project-zero/hud.png
+        VERBATIM)
 endif()
+set(mmx_project_zero_embedded "${CMAKE_CURRENT_BINARY_DIR}/generated/mmx_project_zero_embedded.c")
 add_custom_command(OUTPUT "${mmx_project_zero_embedded}"
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_project_zero.py"
-        "${mmx_project_zero_embedded}" "${MMX_PROJECT_ZERO_ASSET_PACK}"
-    DEPENDS ${mmx_project_zero_inputs} VERBATIM)
+        "${mmx_project_zero_embedded}" "${_mmx_project_zero_pack}"
+    DEPENDS tools/embed_project_zero.py "${_mmx_project_zero_pack}" VERBATIM)
 
 if(NOT CMAKE_CROSSCOMPILING)
     add_executable(mmx_project_zero_pack EXCLUDE_FROM_ALL
