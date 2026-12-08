@@ -463,6 +463,31 @@ void MmxZeroSetCollisionRom(uint8_t *rom, size_t size) {
   if (extension && extension->collision_rom)
     extension->collision_rom(rom, size);
 }
+void MmxZeroPrepareStageMap(uint8_t r[0x20000]) {
+  if (!MmxZeroEnabled() || !r || r[0x1f7a] != 9 ||
+      word(r + 0xb92) != 0xf48a || r[0xb94] != 0x95 ||
+      word(r + 0xb95) != 0xe790 || r[0xb97] != 0x99 ||
+      r[0xe800 + 7 * 32 + 7] != 26) return;
+  /* Sigma 1's first passage has a 32px gap above the raised floor at
+   * ($0760..$079F,$0780). Lower only that four-cell peak by 16px so the
+   * full-size Zero fits. Move the existing floor edge down one row and
+   * extend the open row above it; no terrain or character art is invented.
+   * $00:BB12 follows BG1's expansion and precedes the native tile uploads,
+   * so the same map supplies both visible tiles and collision, in every
+   * camera. It is guest RAM and therefore follows save/load and rollback.
+   * Keep this world edit independent of which co-op seat is projected. */
+  static const uint16_t edge[4] = {0x32, 0x31, 0x31, 0x33};
+  static const uint16_t inside[4] = {0x37, 0x38, 0x39, 0x3a};
+  static const uint16_t open[4] = {0xff, 0xff, 0xff, 0x119};
+  for (unsigned i = 0; i < 4; ++i)
+    if (word(r + 0x54ec + i * 2) != open[i] ||
+        word(r + 0x550c + i * 2) != edge[i] ||
+        word(r + 0x552c + i * 2) != inside[i]) return;
+  for (unsigned i = 0; i < 4; ++i) {
+    putword(r + 0x552c + i * 2, edge[i]);
+    putword(r + 0x550c + i * 2, open[i]);
+  }
+}
 /* Zero's standing box is eight pixels taller than X's, so a passage X walks
  * through only fits Zero's dash. As in the later games' slide, Zero stays in
  * X1's native dash state, box and animation until he has room to stand. */
