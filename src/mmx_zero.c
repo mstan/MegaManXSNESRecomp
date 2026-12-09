@@ -7,6 +7,7 @@
 
 static uint8_t *poses;
 static MmxProjectZeroAssets *project_assets;
+static uint8_t project_dash_poses[2][2][MMX_ZERO_WIDTH * MMX_ZERO_HEIGHT];
 static uint8_t *charge_poses;
 static uint16_t charge_colors[3][16];
 static uint16_t colors[128];
@@ -152,9 +153,38 @@ static void load_hud(const uint8_t hud[MMX_ZERO_HUD_BYTES]) {
   for (unsigned i = 0; i < 16; ++i)
     hud_colors[i] = (uint16_t)(word(hud + sizeof(hud_tiles) + 2 * i) & 0x7fff);
 }
+static bool project_dash_flame(unsigned x, unsigned y, unsigned pixel) {
+  /* Only the blue/white tail of the two jets in Project Zero's held dash.
+   * The boot-side anchor (x < 75) and every body/arm pixel stay in place. */
+  return x >= 75 && x < 103 && y >= 65 && y < 81 && pixel >= 18 && pixel <= 20;
+}
+static void prepare_project_dash(const MmxProjectZeroAssets *assets) {
+  for (unsigned firing = 0; firing < 2; ++firing) {
+    const uint8_t *source = assets->body[firing ? 0x3b : 0x38];
+    for (unsigned phase = 0; phase < 2; ++phase) {
+      uint8_t *pixels = project_dash_poses[firing][phase];
+      unsigned length = 28 - 2 * (phase + 1);
+      memcpy(pixels, source, MMX_ZERO_WIDTH * MMX_ZERO_HEIGHT);
+      for (unsigned y = 65; y < 81; ++y) {
+        for (unsigned x = 75; x < 103; ++x)
+          if (project_dash_flame(x, y, source[y * MMX_ZERO_WIDTH + x]))
+            pixels[y * MMX_ZERO_WIDTH + x] = 0;
+        for (unsigned x = 75; x < 103; ++x) {
+          unsigned pixel = source[y * MMX_ZERO_WIDTH + x];
+          if (!project_dash_flame(x, y, pixel)) continue;
+          unsigned target = 75 + (x - 75) * length / 28;
+          unsigned body = source[y * MMX_ZERO_WIDTH + target];
+          if (!body || project_dash_flame(target, y, body))
+            pixels[y * MMX_ZERO_WIDTH + target] = (uint8_t)pixel;
+        }
+      }
+    }
+  }
+}
 void MmxZeroAdoptProjectAssets(MmxProjectZeroAssets *assets, const uint8_t hud[MMX_ZERO_HUD_BYTES]) {
   MmxZeroDisable();
   project_assets = assets;
+  if (assets) prepare_project_dash(assets);
   load_hud(hud);
 }
 bool MmxZeroLoad(const char *path) {
@@ -385,6 +415,14 @@ const uint8_t *MmxZeroPose(const uint8_t ram[0x20000], const MmxZeroState *s) {
     /* Retail $81:9D88 selects group $18 when X owns the body armor.
      * Both groups use the same movement poses; Zero's imported body replaces
      * the armor artwork as well. Keep the live pose instead of standing still. */
+    if ((group == 0 || group == 0x18) && ram[0xbaa] == 0x14 &&
+        (pose == 0x38 || pose == 0x3b)) {
+      /* The source sheet bakes the jets into each held pose. Pulse only their
+       * tails, using the saved guest frame counter at four-frame intervals.
+       * No host clock or mutable render phase enters saves/rollback/co-op. */
+      unsigned phase = (ram[0xb9c] >> 2) & 3;
+      if (phase) return project_dash_poses[pose == 0x3b][phase == 2];
+    }
     return project_assets->body[(group == 0 || group == 0x18) &&
         pose < MMX_PROJECT_ZERO_BODY_POSES ? pose : 0];
   }
