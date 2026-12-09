@@ -141,9 +141,10 @@ arc bounds feed X1's enemy collision routine. Positive eligible damage becomes
 16, while native zero/immunity/reflection paths remain. An enemy-slot mask
 prevents repeat hits against the same ordinary enemy slot during one swing.
 
-Hurt, incompatible player actions, weapon changes and menu entry cancel stored
-combat. Cancellation preserves body animation, active identity and HP pools;
-full reset/load is separate. Charge cleanup sends native command `$17` once
+Hurt interrupts the active firing pose while retaining the pending second
+shot and saber. Incompatible player actions, weapon changes and menu entry
+cancel stored combat. Cancellation preserves body animation, active identity
+and HP pools; full reset/load is separate. Charge cleanup sends native command `$17` once
 when RAM `$0C2F` bit `$40` is set, then clears charge counters. Buster emissions
 send sound `$02` once each through X1's sound ring. This fixed the persistent
 charge noise; original X3 saber/audio-bank import is still pending.

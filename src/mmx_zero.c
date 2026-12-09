@@ -859,6 +859,17 @@ void MmxZeroPlayerTick(uint8_t r[0x20000]) {
    * nor fires during the knockback; the hold/release logic resumes after. */
   if (!playable && stage && action == 0x0e && state.charge &&
       !state.combo && !state.burst && !state.slash) return;
+  if (!playable && stage && action == 0x0e && !modern_behavior && state.combo &&
+      (!state.burst || state.burst == 2 || state.burst_fired)) {
+    /* The hit interrupts the firing pose, not the remaining X3 attacks.
+     * If the second shot had not emitted, it is still the next attack.
+     * Keep live first/second shots tracked so the saber waits for them. */
+    uint8_t combo = state.burst == 2 && !state.burst_fired ? 1 : state.combo;
+    uint8_t saber_ready = state.saber_ready, shot_mask = state.shot_mask;
+    MmxZeroCancel(r);
+    state.combo = combo; state.saber_ready = saber_ready; state.shot_mask = shot_mask;
+    return;
+  }
   if (!playable) { MmxZeroCancel(r); return; }
   if (modern_behavior) {
     /* Movement takes priority if the player starts a swing and dash/jump

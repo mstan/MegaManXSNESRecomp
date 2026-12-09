@@ -307,7 +307,10 @@ int main(void) {
   player(); s = (MmxZeroState){.combo=2,.saber_ready=1}; MmxZeroSetState(s);
   for(unsigned d=0x1228;d<0x1428;d+=64) ram[d] = 1;
   tick(64,64); assert(MmxZeroGetState().combo == 2 && !MmxZeroGetState().slash);
-  ram[0xbaa] = 0x0e; tick(0,0); assert(!MmxZeroGetState().combo);
+  /* Hurt retires the current pose but keeps the pending saber/second shot. */
+  ram[0xbaa] = 0x0e; tick(0,0);
+  assert(MmxZeroGetState().combo == 2 && MmxZeroGetState().saber_ready);
+  ram[0xbdb] = 2; tick(0,0); assert(!MmxZeroGetState().combo);
   player(); tick(64,64); ram[0xc2f]|=64;
   /* The allocator can put stale charge effects anywhere in this pool. */
   ram[0xc98]=ram[0xd58]=1; ram[0xca2]=ram[0xd62]=1;
