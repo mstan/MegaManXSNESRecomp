@@ -2,7 +2,7 @@
   "format_version": 1,
   "game": "x1",
   "upstream_url": "https://github.com/bogaa/dizProjects",
-  "upstream_commit": "b60813ef4785a2f87b1f601e4f8a2be0ee38d9a4",
+  "upstream_commit": "5f1b024a2664e30229e539e227f268e8db10b6fe",
   "project_path": "snes/Megaman X1/megamanX.diz",
   "project_sha256": "d4a0f026e47efd4cbff3ce037e9ebdad2db5cd93db7f6b9000394983509584cf",
   "rom_sha1": "C65216760BA99178100A10D98457CF11496C2097",
