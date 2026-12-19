@@ -36,6 +36,8 @@ MmxZeroState MmxZeroGetState(void) { return state; }
  * first exchange. Co-op never selects it and keeps Zero. */
 static bool start_x;
 static bool modern_behavior;
+static bool purple_two_full;
+void MmxZeroSetPurpleTwoFull(bool enabled) { purple_two_full = enabled; }
 void MmxZeroSetModern(bool enabled) { modern_behavior = enabled; }
 bool MmxZeroModern(void) { return MmxZeroActive() && modern_behavior; }
 void MmxZeroSetStartCharacter(bool x) { start_x = x; }
@@ -740,9 +742,12 @@ static void start_burst(uint8_t *r, unsigned which) {
 static void emit_burst(uint8_t *r) {
   unsigned d = free_projectile(r);
   if (!d) return;
-  memset(r + d,0,64); r[d] = 1; r[d + 10] = 3;
+  /* X3 $04:9C86/9CA6 select the two classes from $06:B3F4/B3FC.
+   * Only the first purple shot differs. Green always retains both beams. */
+  bool half = state.burst == 1 && !state.saber_ready && !purple_two_full;
+  memset(r + d,0,64); r[d] = 1; r[d + 10] = half ? 1 : 3;
   ++r[0xbdd]; r[0x1f0d] = 4;
-  sound(r,2); /* Native full-buster release sound ($81:A015), once per shot. */
+  sound(r,half ? 4 : 2); /* X1 $81:A004, commands 2 and 8. */
   state.shot_mask |= (uint8_t)(1u << ((d - 0x1228) / 64));
 }
 static void advance_burst(uint8_t *r) {
@@ -777,7 +782,7 @@ static void track_burst_shots(const uint8_t *r) {
   unsigned alive = 0;
   for (unsigned i = 0; i < 8; ++i) {
     unsigned d = 0x1228 + i * 64;
-    if ((state.shot_mask & (1u << i)) && r[d] && r[d + 10] == 3 &&
+    if ((state.shot_mask & (1u << i)) && r[d] && (r[d + 10] == 1 || r[d + 10] == 3) &&
         !own_projectile(r,d)) alive |= 1u << i;
   }
   /* X3 requires both the charged projectile and its effects to retire. The

@@ -131,6 +131,7 @@ void MmxZeroResetState(void);
 void MmxZeroSetStartCharacter(bool x);
 /* Shared launcher preference; X3 behavior remains the default. */
 void MmxZeroSetModern(bool enabled);
+void MmxZeroSetPurpleTwoFull(bool enabled);
 bool MmxZeroModern(void);
 void MmxZeroMovementTick(uint8_t ram[0x20000]);
 void MmxZeroPlayerMotion(uint8_t ram[0x20000], unsigned object);

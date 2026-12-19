@@ -8457,6 +8457,9 @@ static void saber_boss_death_checks(const char *fixture_dir) {
 }
 
 int main(int argc, char **argv) {
+  /* The historical Saber fixtures below measure both full-shot priority
+   * classes, including MAX_SHOT1. Select that sequence explicitly. */
+  MmxZeroSetPurpleTwoFull(true);
   check(argc == 2, "X1 ROM supplied");
   const char *fixture = getenv("MMX_ZERO_TEST_FIXTURE");
   const char *x3_rom = getenv("MMX_COOP_X3_ROM");
