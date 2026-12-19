@@ -35,7 +35,7 @@ id = "megaman-x.qol.escape"
 [[feature]]
 id = "wall_jump"
 name = "Hold Dash for Boosted Wall Jumps"
-description = "Hold the mapped Dash action when X jumps off a wall for the boosted push. Requires the leg upgrade."
+description = "Hold Dash while jumping off a wall for a stronger push. Works when X or Zero can dash."
 group = "Movement"
 default_enabled = false
 [[plugin]]
@@ -45,7 +45,7 @@ id = "megaman-x.qol.wall-jump"
 [[feature]]
 id = "ground_jump"
 name = "Hold Dash for Boosted Ground Jumps"
-description = "Hold the mapped Dash action when X jumps from the ground for a dash jump, without a fresh Dash press. Requires the leg upgrade."
+description = "Hold Dash while jumping from the ground for a dash jump. Works when X or Zero can dash."
 group = "Movement"
 default_enabled = false
 [[plugin]]

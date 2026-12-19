@@ -119,7 +119,7 @@ that every capsule, ride-armor, death or scripted state has been playtested.
 ### Charge and saber sequence
 
 Held-gameplay-frame thresholds are 21 (half), 81 (single full), 141 (two
-full busters) and 201 (two busters plus saber). At 60 Hz, the highest tier takes
+shots) and 201 (two full busters plus saber). At 60 Hz, the highest tier takes
 about 3.35 seconds. Release starts the first shot; a later press after its
 body recovery starts the second. Another press starts the saber only when the
 preceding beams **and their native disappearance effects** have retired.
@@ -133,7 +133,16 @@ Saber recovery returns on frame 44, with idle visible on 45. The blade is
 visible during slash ages 7-31; the damaging arc has five shorter phases and
 ends before the visible recovery finishes.
 
-The first two beams use native X1 full-charge class 3. A tracked slot mask
+**Purple charge** defaults to **Half then full** for X3 Behavior and Saber Zero.
+Choose **Two full shots** in either Add Zero or Co-op to use the earlier sequence.
+Green charge always fires two full shots. In the original US X3, the swap at
+`$04:8DC3` sets Zero's character selector to 2. Purple and green store 1 and 2
+respectively in the shot selectors at `$04:ACAF` and `$04:AD05`. The ground
+and air actions call `$04:9C86` and `$04:9CA6`, indexing `$06:B3F4` and
+`$06:B3FC` by twice the character selector plus the shot selector.
+Index 5 gives classes 1 and 3, and index 6 gives classes 3 and 3.
+
+The two shots use the corresponding native X1 projectile classes. A tracked slot mask
 allows both to coexist without replacing their native initialization or
 retirement. Saber occupies an ordinary projectile slot with ownership tag
 `$5A53` at `+$3E`; its native class update is suppressed. Original ground/air

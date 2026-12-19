@@ -263,6 +263,9 @@ static int prepare(const char *package, const char *feature, unsigned game, int 
   return 0;
 }
 static bool load_zero(const char *package, const char *feature, const char *behavior) {
+  char purple[16]={0};
+  snes_mod_runtime_feature_option_value_c(package,feature,"purple_charge",purple,sizeof(purple));
+  MmxZeroSetPurpleTwoFull(!strcmp(purple,"two_full"));
   if (strcmp(behavior, "x1")) {
     char path[4096];
     if (!prepare(package, feature, 3, 1, path)) return false;
@@ -356,6 +359,7 @@ static void reset(void) {
   if (MmxWeaponsEnabled()) g_ram[0x1f12] = 0;
   MmxZeroSetStartCharacter(false);
   MmxZeroSetModern(false);
+  MmxZeroSetPurpleTwoFull(false);
   MmxWeaponsCancelShots(g_ram); MmxZeroCancel(g_ram); MmxZeroDisable(); MmxWeaponsDisable();
 }
 SNES_MOD_CONSTRUCTOR(mmx_register_zero_plugin) {

@@ -1904,6 +1904,21 @@ void MmxWsChrBindNoteCopy(uint16 parentD, uint16 childBase) {
 void MmxWsChrRebindSweep(void) {
   if (!MmxWsChrBindActive()) return;
   extern uint8_t g_ram[0x20000];
+  /* A Gulpfer can bind before the underwater section loads. The tile
+   * sweep fixes its tile base but leaves the OBJ page, palette and priority
+   * empty. Restore only that missing attribute group from the live resource.
+   * Keep the actor's flip bits and leave initialized or flashing fish alone. */
+  if (g_ram[0x1f7a] == 1) {
+    const uint8_t *entry = RomPtr(0x86a5e4) + (0x1d - 1) * 2;
+    unsigned slot = entry[1];
+    uint8_t attr = g_ram[0x18300 + slot] & 0x3f;
+    if (attr & 0x20) for (unsigned d = 0xe68; d < 0x1228; d += 64) {
+      if (g_ram[d] && g_ram[d+1] >= 2 && g_ram[d+10] == 0x1d &&
+          g_ram[d+0x16] == entry[0] && g_ram[d+0x18] == g_ram[0x18200 + slot] &&
+          !(g_ram[d+0x11] & 0x3f))
+        g_ram[d+0x11] |= attr;
+    }
+  }
   /* The armored turtle ($5B) caches its normal palette in .35 at
    * $87:EC59. Wide spawning can initialize it before its section resource
    * loads, caching zero permanently; $87:EBFE then restores that zero on

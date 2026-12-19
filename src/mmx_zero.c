@@ -36,6 +36,8 @@ MmxZeroState MmxZeroGetState(void) { return state; }
  * first exchange. Co-op never selects it and keeps Zero. */
 static bool start_x;
 static bool modern_behavior;
+static bool purple_two_full;
+void MmxZeroSetPurpleTwoFull(bool enabled) { purple_two_full = enabled; }
 void MmxZeroSetModern(bool enabled) { modern_behavior = enabled; }
 bool MmxZeroModern(void) { return MmxZeroActive() && modern_behavior; }
 void MmxZeroSetStartCharacter(bool x) { start_x = x; }
@@ -237,8 +239,9 @@ const uint16_t *MmxZeroColors(void) { return project_assets ? project_assets->co
 bool MmxZeroHasChargeArt(void) { return charge_poses != NULL; }
 int MmxZeroChargeFlashPaletteIndex(const MmxZeroState *s) {
   if (!charge_poses || !s || s->active_x || s->swap_phase || s->slash ||
-      (s->charge < 25 && !(s->combo && s->saber_ready)) || (s->charge_phase & 2)) return -1;
-  return s->saber_ready || s->charge >= 201 ? 2 : s->charge >= 141 ? 1 : 0;
+      (s->charge < 25 && !s->combo) || (s->charge_phase & 2)) return -1;
+  if (s->saber_ready || s->charge >= 201) return 2;
+  return s->combo || s->charge >= 141 ? 1 : 0;
 }
 const uint16_t *MmxZeroBodyColors(const MmxZeroState *s) {
   int index = MmxZeroChargeFlashPaletteIndex(s);
@@ -725,10 +728,13 @@ static void burst_record(unsigned sequence) {
   state.burst_offset = (uint16_t)word(animation + sequence * 2);
   state.burst_timer = animation[state.burst_offset];
 }
+static bool on_ladder(const uint8_t *r) {
+  return r[0xbaa] == 0x28 || r[0xbaa] == 0x2a;
+}
 static void start_burst(uint8_t *r, unsigned which) {
   state.burst = (uint8_t)which; state.burst_end = 0;
   state.burst_transition = state.burst_fired = 0;
-  state.air = !(r[0xbd3] & 4); state.facing = r[0xc11] & 64;
+  state.air = on_ladder(r) || !(r[0xbd3] & 4); state.facing = r[0xc11] & 64;
   burst_record(burst_sequence());
   if (which == 2 && state.air) ++state.burst_timer; /* X3's separate setup frame. */
   clear_charge(r);
@@ -736,9 +742,12 @@ static void start_burst(uint8_t *r, unsigned which) {
 static void emit_burst(uint8_t *r) {
   unsigned d = free_projectile(r);
   if (!d) return;
-  memset(r + d,0,64); r[d] = 1; r[d + 10] = 3;
+  /* X3 $04:9C86/9CA6 select the two classes from $06:B3F4/B3FC.
+   * Only the first purple shot differs. Green always retains both beams. */
+  bool half = state.burst == 1 && !state.saber_ready && !purple_two_full;
+  memset(r + d,0,64); r[d] = 1; r[d + 10] = half ? 1 : 3;
   ++r[0xbdd]; r[0x1f0d] = 4;
-  sound(r,2); /* Native full-buster release sound ($81:A015), once per shot. */
+  sound(r,half ? 4 : 2); /* X1 $81:A004, commands 2 and 8. */
   state.shot_mask |= (uint8_t)(1u << ((d - 0x1228) / 64));
 }
 static void advance_burst(uint8_t *r) {
@@ -752,7 +761,7 @@ static void advance_burst(uint8_t *r) {
   if ((flags & 64) && !state.burst_fired) {
     emit_burst(r); state.burst_fired = 1;
   }
-  bool air = !(r[0xbd3] & 4);
+  bool air = on_ladder(r) || !(r[0xbd3] & 4);
   if (air != !!state.air) {
     /* X3 changes action first, then resumes the equivalent numbered phase
      * on the following update. The transition itself retains the old pose. */
@@ -773,7 +782,7 @@ static void track_burst_shots(const uint8_t *r) {
   unsigned alive = 0;
   for (unsigned i = 0; i < 8; ++i) {
     unsigned d = 0x1228 + i * 64;
-    if ((state.shot_mask & (1u << i)) && r[d] && r[d + 10] == 3 &&
+    if ((state.shot_mask & (1u << i)) && r[d] && (r[d + 10] == 1 || r[d + 10] == 3) &&
         !own_projectile(r,d)) alive |= 1u << i;
   }
   /* X3 requires both the charged projectile and its effects to retire. The
@@ -889,10 +898,14 @@ void MmxZeroPlayerTick(uint8_t r[0x20000]) {
   unsigned action = r[0xbaa];
   bool stage = r[0xd1] == 2 && r[0xd2] == 4 && r[0xba9] == 2 &&
       r[0xd3]<10 && (r[0xbcf] & 127) && !r[0x1f0c] && !r[0xbdb];
+  /* $81:8DB5 and $81:8DEB handle ladder entry and climbing. Keep the
+   * buster charge across both actions without starting a ground swing. */
+  bool ladder = on_ladder(r);
   bool playable = stage &&
       /* Action $0A is the ordinary four-frame landing recovery, with native
        * fire/charge input still active ($81:8609..865A). */
-      (action <= 0x0a || action == 0x10 || action == 0x12 || action == 0x14 || action == 0x20);
+      (action <= 0x0a || action == 0x10 || action == 0x12 || action == 0x14 || action == 0x20 ||
+       (ladder && !modern_behavior));
   /* As for X1, a hit ($0E) does not drop a held charge. It neither grows
    * nor fires during the knockback; the hold/release logic resumes after. */
   if (!playable && stage && action == 0x0e && state.charge &&
@@ -939,7 +952,7 @@ void MmxZeroPlayerTick(uint8_t r[0x20000]) {
     goto slash_update;
   }
   MmxZeroLegacyIntent intent = legacy_intent_from_mapped(r);
-  if (state.charge >= 21 || (state.combo && state.saber_ready))
+  if (state.charge >= 21 || state.combo)
     state.charge_phase = (uint8_t)((state.charge_phase + 1) % 88);
   else state.charge_phase = 0;
   track_burst_shots(r);
@@ -950,7 +963,7 @@ void MmxZeroPlayerTick(uint8_t r[0x20000]) {
   }
   bool legacy_slash_started = false;
   const MmxZeroExtension *ext = live_extension();
-  if (!state.slash && ext && ext->legacy_slash_request &&
+  if (!ladder && !state.slash && ext && ext->legacy_slash_request &&
       ext->legacy_slash_request(r)) {
     state.burst = state.burst_end = 0;
     legacy_slash_started = start_slash(r);
@@ -967,7 +980,7 @@ void MmxZeroPlayerTick(uint8_t r[0x20000]) {
         state.combo = state.saber_ready ? 2 : 0;
         start_burst(r,2);
       }
-    } else if (state.saber_ready && !state.shot_mask && !r[0xc25]) {
+    } else if (!ladder && state.saber_ready && !state.shot_mask && !r[0xc25]) {
       start_slash(r);
     }
   } else if (!state.burst && !state.combo) {
@@ -1009,10 +1022,9 @@ void MmxZeroPlayerTick(uint8_t r[0x20000]) {
        * ground, air, each flip restarting the burst phase, so the shot never
        * finished and Zero twitched in place. */
       if (action != 0 && action != 0x08 && action != 0x0a) { r[0xbaa] = 0; r[0xbab] = 0; }
-    } else {
-      /* X3's firing action keeps integrating through the apex, instead of
-       * entering X1's ordinary fall initializer (which resets VY to zero). */
-      r[0xbdf] |= 128;
+    } else if (!ladder) {
+      /* Keep integrating through the apex without forcing Jump held.
+       * Native climbing owns position and velocity on ladders. */
       if (r[0xbaa] == 6 && (int16_t)word(r + 0xbc4) < 0) {
         r[0xbaa] = 8; r[0xbab] = 2;
         MmxZeroAnimationStart(0xba8,4 + r[0xc17]);
@@ -1025,6 +1037,8 @@ void MmxZeroPlayerTick(uint8_t r[0x20000]) {
         state.held_vy = (uint16_t)word(r + 0xbc4); state.held_gravity = r[0xbc6];
         putword(r + 0xbc4,0); r[0xbc6] = 0; r[0xbde] = r[0xbe2] = 0;
       }
+    } else {
+      state.held_gravity = r[0xbc6];
     }
     r[0xc11] = state.facing;
   }
@@ -1042,7 +1056,7 @@ slash_update:
       }
     }
     r[0xbde] = 0; r[0xbe2] = r[0xbe3] = 0;
-    if (modern_behavior && state.air) {
+    if (state.air) {
       /* Keep native left/right air control and jump-height input. The jump
        * controller rebuilds VX from these inputs at $81:9982; masking them
        * plants Zero horizontally even if his previous VX is preserved. */
@@ -1065,7 +1079,7 @@ slash_update:
   }
 }
 void MmxZeroPlayerEnd(uint8_t r[0x20000]) {
-  if (MmxZeroModern() && r && state.slash && own_projectile(r,state.projectile)) {
+  if (r && state.slash && (MmxZeroModern() || state.air) && own_projectile(r,state.projectile)) {
     /* Air steering has now moved/turned the body. Keep the invisible melee
      * object attached to the position and facing that will actually render,
      * before the native enemy collision pass. BB9's facing is copied from
@@ -1085,7 +1099,7 @@ void MmxZeroPlayerEnd(uint8_t r[0x20000]) {
       end_air_dash(r);
     else --state.modern.dash_ticks;
   }
-  if (poses && r && state.burst) {
+  if (poses && r && state.burst && !on_ladder(r)) {
     if (!state.air || burst_holds_air()) putword(r + 0xbc4,state.held_vy);
     if (burst_holds_air()) r[0xbc6] = state.held_gravity;
   }
