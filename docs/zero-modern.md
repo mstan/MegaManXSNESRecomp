@@ -1,13 +1,12 @@
-# Modern Zero (deprecated)
+# Modern Zero (retired)
 
-For direct saber combat, choose **Saber Zero** by RaphaelAzev. Existing
-Modern selections keep the movement and attacks described below.
+This historical note describes the retired style. Both Zero menus now default
+to X1 Zero. Choose **Saber Zero** by RaphaelAzev for direct saber attacks.
 
 Issue: [#61](https://github.com/mstan/MegaManXSNESRecomp/issues/61).
 Central tracking: `beads-8wg.1.71`. Implementation branch: `feat/zero-modern`.
 
-Both **Add Zero** and **X / Zero Co-op** expose **Zero behavior**. The default
-is **X3 Behavior**, preserving the existing charge/buster/saber sequence.
+Both **Add Zero** and **X / Zero Co-op** originally defaulted to **X3 Behavior**.
 Changing either dropdown updates the other. The game-local launcher provider
 in `mmx_netplay.c` mirrors this preference; no recomp-ui changes are required.
 An online room carries the active co-op option in its existing mod agreement,

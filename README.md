@@ -62,13 +62,9 @@ option are in the [Saber Zero reference](docs/saber-zero.md).
 
 <table>
   <tr>
-    <td width="50%" align="center">
+    <td colspan="2" align="center">
       <img src="docs/screenshots/coop-thunder-slimer.png" width="440" alt="X and Zero fighting Thunder Slimer together, with separate health bars">
       <br><strong>X / Zero co-op</strong><br>Fight through X1 together, locally or over netplay.
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/modern-zero-air-saber.png" width="440" alt="Modern Zero swinging his saber in midair beside X on the Highway">
-      <br><strong>Modern Zero (deprecated)</strong><br>Direct saber attacks with movement during airborne swings.
     </td>
   </tr>
   <tr>
@@ -83,8 +79,7 @@ option are in the [Saber Zero reference](docs/saber-zero.md).
   </tr>
 </table>
 
-Gameplay screenshots from the [project preview](https://1379.tech/megaman-x-recompiled-coop-zero-weapons-wip/),
-plus a Modern Zero capture from the current playtest.
+Gameplay screenshots from the [project preview](https://1379.tech/megaman-x-recompiled-coop-zero-weapons-wip/).
 
 ## Features
 
@@ -96,8 +91,8 @@ Rev 1 build.
 |:---------:|---------|--------------|
 | &#9745; | **Password saves (SRAM)** | Remembers the last generated password and prefills it on the next launch. Enabled by default. |
 | &#9745; | **Adaptive widescreen** | Expanded gameplay with adaptive, 16:9, 21:9, and 32:9 views. |
-| &#9745; | **Playable Zero** | X3 Zero with his buster/saber combo and grounded character switching. Separate health for X and Zero. |
-| &#9745; | **Modern Zero (deprecated)** | Direct saber attacks, double jump, air dash, and movement during airborne swings. |
+| &#9745; | **Playable Zero** | X1 Zero by default, with optional X3 Behavior and Saber Zero. Switch characters while grounded. Separate health for X and Zero. |
+| &#9745; | **Saber Zero** | Direct saber attacks and a three-hit ground combo by RaphaelAzev. |
 | &#9745; | **Co-op mode** | X and Zero with independent health, weapons, and weapon energy. Optional [local side-by-side screens](docs/local-independent-views.md), at 5:4 per player or widescreen per pane. |
 | &#9745; | **[Boss Rush](docs/boss-rush.md)** | Endless fights against two different Mavericks, solo or co-op, from the game's title menu. |
 | &#9745; | **X2 weapons** | All eight boss weapons and their charged attacks, adapted for X and Zero. |
@@ -117,7 +112,7 @@ See the [co-op validation notes](docs/coop-port.md) for current limits.
 3. Configure your keyboard or controller in **Controls**.
 4. Enable the features you want in **Mods**, then select **Play**.
 
-For X3 Behavior, Saber Zero, or the deprecated Modern style, select your own **Mega Man X3 USA ROM** in Mods. The X3
+For X3 Behavior or Saber Zero, select your own **Mega Man X3 USA ROM** in Mods. The X3
 weapon mod shares that selection. X2 weapons need your **Mega Man X2 USA ROM**.
 Assets are extracted automatically on your machine.
 
@@ -129,9 +124,9 @@ Hadouken capsule also grants Gold Armor and its enhancements. The mod is off
 by default and has passed preliminary playtests.
 
 For direct saber attacks, select **Saber Zero** under **Zero behavior** in
-**Add Zero** or **X / Zero Co-op**. **Modern** is deprecated. Existing
-selections keep their double jump, air dash and direct saber attacks.
-**X3 Behavior** remains the default. Enabling either Zero mod disables the other.
+**Add Zero** or **X / Zero Co-op**. **X1 Zero** is the default in both menus.
+If you cancel the X3 file picker or choose an invalid ROM, the launcher returns
+to X1 Zero. Enabling either Zero mod disables the other.
 
 ### X1 Zero
 
