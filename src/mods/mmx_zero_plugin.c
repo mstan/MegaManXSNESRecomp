@@ -266,7 +266,7 @@ static bool load_zero(const char *package, const char *feature, const char *beha
   char purple[16]={0};
   snes_mod_runtime_feature_option_value_c(package,feature,"purple_charge",purple,sizeof(purple));
   MmxZeroSetPurpleTwoFull(!strcmp(purple,"two_full"));
-  if (strcmp(behavior, "x1")) {
+  if (!strcmp(behavior, "x3") || !strcmp(behavior, "saber")) {
     char path[4096];
     if (!prepare(package, feature, 3, 1, path)) return false;
     if (MmxZeroLoad(path)) return true;
@@ -295,7 +295,7 @@ static void activate(void) {
   snes_mod_runtime_feature_option_value_c("megaman-x.character.zero","zero","start",start,sizeof(start));
   MmxZeroSetStartCharacter(strcmp(start,"zero") != 0);
   snes_mod_runtime_feature_option_value_c("megaman-x.character.zero","zero","behavior",behavior,sizeof(behavior));
-  MmxZeroSetModern(!strcmp(behavior,"modern"));
+  MmxZeroSetModern(false);
   if (!load_zero("megaman-x.character.zero","zero",behavior)) return;
   MmxZeroRegisterHooks();
 #if !MMX_VARIANT_JP
@@ -307,7 +307,7 @@ static void activate_coop(void) {
   char character[32]={0},behavior[16]={0},cameras[32]={0},hud[32]={0};
   snes_mod_runtime_feature_option_value_c("megaman-x.coop","coop","player1",character,sizeof(character));
   snes_mod_runtime_feature_option_value_c("megaman-x.coop","coop","behavior",behavior,sizeof(behavior));
-  MmxZeroSetModern(!strcmp(behavior,"modern"));
+  MmxZeroSetModern(false);
   if (!load_zero("megaman-x.coop","coop",behavior)) return;
   snes_mod_runtime_feature_option_value_c("megaman-x.coop","coop","cameras",cameras,sizeof(cameras));
   MmxCoopViewsSetIndependent(!strcmp(cameras,"independent"));

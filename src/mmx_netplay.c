@@ -10,6 +10,7 @@
 
 #if defined(RECOMP_LAUNCHER) && !MMX_VARIANT_JP
 #include "recomp_launcher.h"
+#include "common/launcher_files.h"
 
 static const char *const kCoop = "megaman-x.coop";
 static const char *const kZero = "megaman-x.character.zero";
@@ -104,10 +105,15 @@ static int validate_plan(void) {
   return 1;
 }
 
+static bool zero_feature(const char *package, const char *feature);
+static bool x1_zero_selected(const char *package, const char *feature);
+static int select_zero_source(void *ctx, const char *pkg, const char *fid);
 static int feature_enable(void *ctx, const char *pkg, const char *feature, int enabled) {
   s_error[0] = 0;
   if (s_active && ((!strcmp(pkg, kCoop) && !enabled) || (!strcmp(pkg, kZero) && enabled)))
     return fail("Netplay requires X / Zero Co-op; Add Zero is unavailable.");
+  if (enabled && zero_feature(pkg, feature) && !x1_zero_selected(pkg, feature) &&
+      !select_zero_source(ctx, pkg, feature)) return 0;
   return s_mods->feature_enable(ctx, pkg, feature, enabled);
 }
 static int set_enabled(void *ctx, const char *pkg, int enabled) {
@@ -179,6 +185,54 @@ static int choice_get(void *ctx, const char *pkg, const char *fid, const char *o
   return !zero_feature(pkg, fid) || strcmp(option, "behavior") ||
       strcmp(out->value, "x1") || MmxProjectZeroBundled();
 }
+static int shared_option(void *ctx, const char *pkg, const char *fid, const char *option, const char *value) {
+  const char *other = !strcmp(pkg, kZero) ? kCoop : kZero;
+  const char *other_fid = !strcmp(pkg, kZero) ? "coop" : "zero";
+  char previous[32] = {0};
+  snes_mod_runtime_feature_option_value_c(pkg, fid, option, previous, sizeof(previous));
+  if (!s_mods->feature_set_option(ctx, pkg, fid, option, value)) return 0;
+  if (!s_mods->feature_set_option(ctx, other, other_fid, option, value)) {
+    s_mods->feature_set_option(ctx, pkg, fid, option, previous);
+    return fail("Cannot update the shared Zero setting. Restore both bundled character mods.");
+  }
+  return 1;
+}
+static int use_x1(void *ctx, const char *pkg, const char *fid) {
+  if (!MmxProjectZeroBundled()) return fail("This build lacks the bundled X1 Zero assets.");
+  return shared_option(ctx, pkg, fid, "behavior", "x1");
+}
+static bool x3_source(void *ctx, const char *pkg, const char *fid, RecompLauncherCModResource *file) {
+  return s_mods->feature_resource_get &&
+      s_mods->feature_resource_get(ctx,pkg,fid,0,file) && !strcmp(file->id,"x3-rom") &&
+      file->path[0] && file->verified;
+}
+static int set_resource(void *ctx, const char *pkg, const char *fid, const char *id, const char *path) {
+  s_error[0] = 0;
+  if (!zero_feature(pkg,fid) || strcmp(id,"x3-rom"))
+    return s_mods->feature_resource_set_path(ctx,pkg,fid,id,path);
+  RecompLauncherCModResource previous = {0}, check = {0};
+  bool restore = x3_source(ctx,pkg,fid,&previous);
+  if (path && *path && s_mods->feature_resource_set_path(ctx,pkg,fid,id,path) &&
+      x3_source(ctx,pkg,fid,&check)) return 1;
+  /* X3 armor and weapons share this path. A rejected replacement must
+   * not lose their verified file. An explicit Clear still clears it. */
+  if (!s_mods->feature_resource_set_path(ctx,pkg,fid,id,
+      restore && path && *path ? previous.path : "") || !use_x1(ctx,pkg,fid)) return 0;
+  return !path || !*path || fail("That file is not Mega Man X3 USA. Switched to X1 Zero.");
+}
+/* Only ask in response to a user selection. Play and netplay commits
+ * may run on a worker, so they only validate the saved preference. */
+static int select_zero_source(void *ctx, const char *pkg, const char *fid) {
+  RecompLauncherCModResource file = {0};
+  if (x3_source(ctx,pkg,fid,&file)) return 1;
+  const char *patterns[] = {"*.sfc","*.smc"};
+  char path[4096];
+  int pick = launcher_try_pick_file("Mega Man X3 USA ROM",patterns,2,
+                                    "Mega Man X3 USA ROM",path,sizeof(path));
+  if (pick < 0) return 1; /* Use the launcher's built-in Files browser. */
+  if (!pick) return use_x1(ctx,pkg,fid);
+  return set_resource(ctx,pkg,fid,"x3-rom",path);
+}
 static int set_option(void *ctx, const char *pkg, const char *fid, const char *option, const char *value) {
   s_error[0] = 0;
   if (!s_active && !strcmp(pkg, kCoop) && !strcmp(option, "cameras"))
@@ -188,19 +242,9 @@ static int set_option(void *ctx, const char *pkg, const char *fid, const char *o
   if ((!strcmp(option, "behavior") || !strcmp(option, "purple_charge")) && zero_feature(pkg, fid)) {
     if (!strcmp(option, "behavior") && !strcmp(value, "x1") && !MmxProjectZeroBundled())
       return fail("This build lacks the bundled X1 Zero assets.");
-    /* One user preference exposed in both mutually exclusive character
-     * features. Keep both catalog values identical so whichever feature is
-     * active also carries this rule in saves and the netplay agreement.
-     * Netplay's temporary plan provides its existing restore-on-exit scope. */
-    const char *other = !strcmp(pkg, kZero) ? kCoop : kZero;
-    const char *other_fid = !strcmp(pkg, kZero) ? "coop" : "zero";
-    char previous[32] = {0};
-    snes_mod_runtime_feature_option_value_c(pkg, fid, option, previous, sizeof(previous));
-    if (!s_mods->feature_set_option(ctx, pkg, fid, option, value)) return 0;
-    if (!s_mods->feature_set_option(ctx, other, other_fid, option, value)) {
-      s_mods->feature_set_option(ctx, pkg, fid, option, previous);
-      return fail("Cannot update the shared Zero setting. Restore both bundled character mods.");
-    }
+    if (!shared_option(ctx,pkg,fid,option,value)) return 0;
+    if (!strcmp(option,"behavior") && strcmp(value,"x1"))
+      return select_zero_source(ctx,pkg,fid);
     return 1;
   }
   if (s_active && !strcmp(pkg, kWide) && !strcmp(option, "aspect") &&
@@ -241,7 +285,7 @@ static int validate_zero_source(void *ctx) {
   RecompLauncherCModResource resource = {0};
   if (resource_get(ctx, package, feature, 0, &resource) &&
       !strcmp(resource.id, "x3-rom") && resource.verified && resource.path[0]) return 1;
-  return fail("Select your original Mega Man X3 USA ROM for this Zero behavior.");
+  return use_x1(ctx,package,feature);
 }
 static int commit(void *ctx, const char *rom) {
   s_error[0] = 0;
@@ -286,6 +330,12 @@ void MmxNetplayConfigureLauncher(RecompLauncherCGameInfo *info) {
   s_provider.try_commit = try_commit;
   s_provider.feature_resource_count = resource_count;
   s_provider.feature_resource_get = resource_get;
+  if (s_mods->feature_resource_set_path) s_provider.feature_resource_set_path = set_resource;
+  /* Old profiles can still contain the retired choice. */
+  char old[16] = {0};
+  if ((snes_mod_runtime_feature_option_value_c(kZero,"zero","behavior",old,sizeof(old)) && !strcmp(old,"modern")) ||
+      (snes_mod_runtime_feature_option_value_c(kCoop,"coop","behavior",old,sizeof(old)) && !strcmp(old,"modern")))
+    use_x1(s_mods->ctx,kZero,"zero");
   s_provider.last_error = mod_error;
   info->mods = &s_provider;
   if (!info->netplay_supported || !info->netplay) return;

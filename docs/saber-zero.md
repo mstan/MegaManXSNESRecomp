@@ -2,16 +2,16 @@
 
 Saber Zero was written by [RaphaelAzev](https://github.com/RaphaelAzev) in the
 [MegaManXSNESRecompSaberZero](https://github.com/RaphaelAzev/MegaManXSNESRecompSaberZero)
-fork and merged here. It is a **Zero behavior**, alongside X3 and Modern: it
-keeps the X3 Zero character and adds a Saber attack owner, the X3
+fork and merged here. It builds on X3 Zero and adds custom saber attacks, the X3
 finisher/wave sequence, priority-aware follow-ups, donor sprites and sound
 effects, Ride Armor pilot art, and an optional hitbox overlay.
 
 Choose **Zero behavior → Saber Zero** in **Characters → Add Zero** (single
 player; **Starting character** and the native Select exchange are unchanged) or
-in **Characters → Co-op** (Saber belongs to whichever seat is Zero). Both
-features already ask for the player's **Mega Man X3 USA** ROM; Saber Zero uses
-that same selection. ROMs are never included.
+in **Characters → Co-op** (Saber belongs to whichever seat is Zero).
+Both menus default to X1 Zero. Saber Zero and X3 Behavior share your
+**Mega Man X3 USA** ROM selection. Canceling or choosing a different game
+returns the selection to X1 Zero.
 
 The package's sprite and sound-effect donors are credited in
 [assets/saber-zero/CREDITS.md](../assets/saber-zero/CREDITS.md). They are by
@@ -76,9 +76,10 @@ While the Buster button is held, the Zero charge counter reaches these X3 thresh
 | 141 | 8 | Max-charge route |
 | 200 | 8 (Saber cap) | The counter stops here; the upstream tier-10 route is not entered. |
 
-Release of the capped charge starts the two-shot class-3 sequence. Press X
-again for the second burst after the native first-burst delay. Saber Zero
-changes the two emission origins so the two max shots share one vertical height,
+Releasing purple charge fires a half-charge shot by default. Press X
+again after the first burst to fire the full shot. Choose **Purple charge →
+Two full shots** for a full first shot as well. Saber Zero
+changes the two emission origins so the shots share one vertical height,
 both on the ground and in the supported airborne route.
 
 After the second burst becomes newly live, the finisher window opens at the
