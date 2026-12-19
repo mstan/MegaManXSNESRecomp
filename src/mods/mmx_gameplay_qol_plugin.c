@@ -34,7 +34,9 @@ uint32_t MmxGameplayQolApplyOpcode(CpuState *cpu,uint32_t pc) {
     cpu->P&=(uint8_t)~0x83;
     return bank|0xc94e;
   }
-  if(cpu->D!=0xba8 || MmxZeroActive() || !(g_ram[0x1f99]&8) ||
+  /* Use the same dash permission as the native player, including Zero's
+   * innate dash, without granting the shared inventory a leg upgrade. */
+  if(cpu->D!=0xba8 || !(MmxZeroUpgradeBits(0x01971c,g_ram[0x1f99])&8) ||
       g_ram[0x1f23] || !(g_ram[0xbde]&128))return 0;
   if(pc==0x018777 && (features&HELD_DASH_WALL_JUMP) && !g_ram[0xc14]) {
     /* Preserve the native wall-boost lockout and its dash-jump flag. The

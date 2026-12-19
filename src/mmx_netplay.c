@@ -185,8 +185,8 @@ static int set_option(void *ctx, const char *pkg, const char *fid, const char *o
     return fail("Choose Local co-op display for offline play. Open Netplay to choose the room's cameras.");
   if (s_active && !strcmp(pkg, kCoop) && !strcmp(option, "local_cameras"))
     return fail("Local co-op display is available offline. Choose Netplay cameras for the room.");
-  if (!strcmp(option, "behavior") && zero_feature(pkg, fid)) {
-    if (!strcmp(value, "x1") && !MmxProjectZeroBundled())
+  if ((!strcmp(option, "behavior") || !strcmp(option, "purple_charge")) && zero_feature(pkg, fid)) {
+    if (!strcmp(option, "behavior") && !strcmp(value, "x1") && !MmxProjectZeroBundled())
       return fail("This build lacks the bundled X1 Zero assets.");
     /* One user preference exposed in both mutually exclusive character
      * features. Keep both catalog values identical so whichever feature is
@@ -199,7 +199,7 @@ static int set_option(void *ctx, const char *pkg, const char *fid, const char *o
     if (!s_mods->feature_set_option(ctx, pkg, fid, option, value)) return 0;
     if (!s_mods->feature_set_option(ctx, other, other_fid, option, value)) {
       s_mods->feature_set_option(ctx, pkg, fid, option, previous);
-      return fail("Cannot update the shared Zero behavior. Restore both bundled character mods.");
+      return fail("Cannot update the shared Zero setting. Restore both bundled character mods.");
     }
     return 1;
   }
