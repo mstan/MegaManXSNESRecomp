@@ -1,4 +1,7 @@
-# Optional Modern Zero
+# Modern Zero (deprecated)
+
+For direct saber combat, choose **Saber Zero** by RaphaelAzev. Existing
+Modern selections keep the movement and attacks described below.
 
 Issue: [#61](https://github.com/mstan/MegaManXSNESRecomp/issues/61).
 Central tracking: `beads-8wg.1.71`. Implementation branch: `feat/zero-modern`.
