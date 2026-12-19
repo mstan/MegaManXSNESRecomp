@@ -2376,6 +2376,9 @@ bool MmxRendererDraw(uint32_t *out, MmxRenderView view, bool hud) {
   bool menu = zero_menu || armor_weapons_menu() || weapon_menu ||
       (!MmxWidePolicy_IsStageScene(frame.ram) && rush_pause_art_needed());
   bool zero_title = zero_title_menu();
+  /* Drawing Zero as the cursor takes over the title raster. Keep the
+   * retail title inside its 256 columns just like the stock copy path. */
+  bool clip_margins = menu || zero_title;
   bool stage = MmxWidePolicy_IsStageScene(frame.ram) && !menu;
   bool own_scene = raster_scene_owned();
   bool rush_hud = stage && frame_rush.loaded;
@@ -2947,7 +2950,7 @@ bool MmxRendererDraw(uint32_t *out, MmxRenderView view, bool hud) {
     }
 #endif
 #if MMX_NATIVE_RASTER && MMX_NATIVE_ROW_PLAN
-    native_render_row(&p, r, y, view, stage, menu, dialogue_backdrop,
+    native_render_row(&p, r, y, view, stage, clip_margins, dialogue_backdrop,
         crystal_ripple[y], palette_fade, native_background, native_layers,
         objects, object_colors, native_rgb, brightness, native_plain_layers,
         beams, beam_count, wide_window2, out + y * view.width);
@@ -2955,7 +2958,7 @@ bool MmxRendererDraw(uint32_t *out, MmxRenderView view, bool hud) {
 #endif
     for (int sx = 0; sx < view.width; ++sx) {
       int x = sx - view.extra;
-      if (menu && (x < 0 || x >= 256)) { out[y * view.width + sx] = 0; continue; }
+      if (clip_margins && (x < 0 || x >= 256)) { out[y * view.width + sx] = 0; continue; }
       uint16_t screens[2] = {0x500, 0x500}, bg[3] = {0};
       int bg_colors[3] = {-1, -1, -1};
       for (int layer = 0; layer < 3; ++layer) if ((p.screenEnabled[0] | p.screenEnabled[1]) & (1 << layer)) {
