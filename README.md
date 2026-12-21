@@ -372,10 +372,6 @@ names discovered code and adds searchable annotations during regeneration.
 Reviewed project names keep precedence. Search with
 `python snesrecomp/tools/diz_annotations.py --project-root . --query charge`.
 
-## Icon credit
-
-The Windows app icon is adapted from **doofytheyam**'s helmet artwork.
-
 ## License
 
 For this project's code covered by the [PolyForm Noncommercial License](LICENSE),
@@ -404,3 +400,7 @@ this repo and are not licensed for redistribution.
 <p align="center">
   <a href="https://discord.gg/Ad9BwSzctP"><img src=".github/raid-discord.png" alt="Join the Retro AI Development (R.A.I.D.) Discord" width="200"></a>
 </p>
+
+## Acknowledgments
+
+Thank you, **doofytheyam**, for contributing the helmet artwork we adapted for the Windows app icon.
