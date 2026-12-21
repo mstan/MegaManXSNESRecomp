@@ -147,6 +147,12 @@ function(add_mmx_variant TARGET GEN_DIR CFG_DIR)
     else()
         set(_metadata "${CMAKE_CURRENT_SOURCE_DIR}/title.json")
     endif()
+    if(WIN32)
+        list(APPEND _mmx_sources src/platform/win32/mmx.rc)
+        set_source_files_properties(src/platform/win32/mmx.rc PROPERTIES
+            INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/win32"
+            OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/win32/helmet.ico")
+    endif()
     snesrecomp_add_game(${TARGET} TIER2 METADATA "${_metadata}"
         GENERATED_DIR "${GEN_DIR}" CFG_DIR "${CFG_DIR}"
         SOURCES ${_mmx_sources}

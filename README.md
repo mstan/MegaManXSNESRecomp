@@ -372,6 +372,10 @@ names discovered code and adds searchable annotations during regeneration.
 Reviewed project names keep precedence. Search with
 `python snesrecomp/tools/diz_annotations.py --project-root . --query charge`.
 
+## Icon credit
+
+The Windows app icon is adapted from **doofytheyam**'s helmet artwork.
+
 ## License
 
 For this project's code covered by the [PolyForm Noncommercial License](LICENSE),
