@@ -514,7 +514,7 @@ def apply_barrier_enemies(lines, verbose):
         if match:
             block = canon_pc24(int(match.group(1), 16))
         if block == 0x07F7C5:
-            match = re.match(r"^(\s*)uint16 (_v\d+) = cpu_read16\(cpu,.*cpu->X", line)
+            match = re.match(r"^(\s*)uint16 (_v\d+) = cpu_read16(?:_linear)?\(cpu,.*cpu->X", line)
             if match:
                 indent, var = match.groups()
                 out.append(f"{indent}/*WS-BARRIER-ENEMIES*/ {{ extern uint16 MmxWsBarrierEnemyState(uint16, uint16, uint16); {var} = MmxWsBarrierEnemyState(cpu->D, cpu->X, {var}); }}\n")

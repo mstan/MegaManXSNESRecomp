@@ -70,7 +70,7 @@ def apply(text):
                 output.append(f'    {MARKER} {{ extern uint8_t g_ram[0x20000]; extern unsigned MmxZeroHeadProbe(const uint8_t *, unsigned, unsigned); {load[1]} = (uint8)MmxZeroHeadProbe(g_ram,cpu->D,{load[1]}); }}\n')
                 found.add(pc)
         if (pc & 0x7fffff) == 0x049e15:
-            load = re.search(r'uint16 (_v\d+) = cpu_read16\(cpu,', line) if '0x000a' in line and 'cpu->X' in line else None
+            load = re.search(r'uint16 (_v\d+) = cpu_read16(?:_linear)?\(cpu,', line) if '0x000a' in line and 'cpu->X' in line else None
             if load:
                 output.append(f'    {MARKER} {{ extern uint8_t g_ram[0x20000]; extern unsigned MmxWeaponsContactClass(const uint8_t *, unsigned, unsigned, unsigned, bool); {load[1]} = (uint16)MmxWeaponsContactClass(g_ram,cpu->D,cpu->X,{load[1]},false); }}\n')
                 found.add(pc)
@@ -112,7 +112,7 @@ def apply(text):
                 output.append(f'    {MARKER} {{ extern void MmxZeroAnimationAdvance(unsigned); MmxZeroAnimationAdvance(cpu->D); }}\n')
             found.add(pc)
         if pc == 0x849c16:
-            load = re.search(r'uint16 (_v\d+) = cpu_read16\(cpu,', line) if '0x0020' in line and 'cpu->X' in line else None
+            load = re.search(r'uint16 (_v\d+) = cpu_read16(?:_linear)?\(cpu,', line) if '0x0020' in line and 'cpu->X' in line else None
             if load:
                 output.append(f'    {MARKER} {{ extern uint8_t g_ram[0x20000]; extern unsigned MmxZeroHitbox(const uint8_t *, unsigned, unsigned, unsigned); extern unsigned MmxWeaponsHitbox(const uint8_t *, unsigned, unsigned, unsigned); {load[1]} = (uint16)MmxWeaponsHitbox(g_ram, cpu->D, cpu->X, MmxZeroHitbox(g_ram, cpu->D, cpu->X, {load[1]})); }}\n')
                 found.add(pc)
