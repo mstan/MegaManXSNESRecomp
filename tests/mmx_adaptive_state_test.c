@@ -1918,7 +1918,7 @@ int main(int argc, char **argv) {
     .display_name = "MMX private netplay test", .build_version = "netplay-test-1",
     .num_players = 2,
     .before_run_frame = MmxBeforeFrame,
-    .native_widescreen = 0, .state_menu_hotkeys = 1,
+    .native_widescreen = 0,
     .prepare_frame = MmxPrepareFrame, .begin_sim_frame = MmxBeginFrame,
     .end_sim_frame = MmxEndFrame, .draw_frame = MmxDrawFrame,
 #if MMX_NATIVE_RASTER
@@ -1926,7 +1926,6 @@ int main(int argc, char **argv) {
 #endif
   };
   g_game = &game;
-  ConfigUseStateMenuDefaults();
   FILE *f = fopen("config.ini", "w");
   fputs("[Graphics]\nDisplayAspect=8:7\n[KeyMap]\nLoad = F1,F2,F3,F4,F5,F6,F7,F8,F9,F10\n", f); fclose(f);
   ParseConfigFile("config.ini");

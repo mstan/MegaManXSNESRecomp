@@ -406,7 +406,6 @@ int MMX_DESKTOP_ENTRY(int argc, char **argv) {
   extern void MmxAndroidPrepare(void);
   MmxAndroidPrepare();
 #endif
-  ConfigUseStateMenuDefaults();
   for (int arg = 1; arg + 1 < argc; ++arg) {
     if (strcmp(argv[arg], "--benchmark") && strcmp(argv[arg], "--benchmark-audio")) continue;
     s_benchmark_audio = !strcmp(argv[arg], "--benchmark-audio");
@@ -448,7 +447,7 @@ int MMX_DESKTOP_ENTRY(int argc, char **argv) {
     .game_info = &kMmxGameInfo,
     .default_config_ini = kMmxDefaultConfig,
     .env_prefix = "MMX", .debug_port = 4377,
-    .native_widescreen = 0, .state_menu_hotkeys = 1,
+    .native_widescreen = 0,
     .display_aspect_supported = 1, .shader_supported = 1,
     /* Rewind's ring has always been in the runtime and reachable on F8; this
      * puts its switch, depth and interval on the Settings page and persists

@@ -8488,14 +8488,12 @@ int main(int argc, char **argv) {
     .num_players = 1,
     .before_run_frame = MmxBeforeFrame,
     .native_widescreen = 0,
-    .state_menu_hotkeys = 1,
     .prepare_frame = MmxPrepareFrame,
     .begin_sim_frame = MmxBeginFrame,
     .end_sim_frame = MmxEndFrame,
     .draw_frame = MmxDrawFrame,
   };
   g_game = &game;
-  ConfigUseStateMenuDefaults();
   char test_config_path[1024];
   const char *test_tmp = getenv("TMP");
   if (test_tmp && test_tmp[0]) {
