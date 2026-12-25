@@ -18,7 +18,11 @@ namespace {
 namespace fs = std::filesystem;
 constexpr char kPackages[] = "mods/preloaded/packages";
 constexpr char kShipped[] = "mods/shipped-packages.txt";
-std::string x2_rom, x3_rom;
+std::string x2_rom, x3_rom, rom_cache;
+#ifdef __linux__
+bool appimage_replaced, had_appimage;
+std::string appimage;
+#endif
 
 fs::path data_folder() {
   const char *folder = std::getenv("RECOMPLAUNCHER_DATA");
@@ -90,6 +94,24 @@ void stage_packages(const fs::path &data) {
   write(data / kShipped, list);
 }
 
+/* The shared host writes logs, rom.cfg, the netplay sign-in and the lobby name
+ * beside the file APPIMAGE names, and beside the program without it. An
+ * unpacked AppImage has none, so they would land in usr/bin, which an update
+ * replaces. */
+void write_beside(const fs::path &data) {
+#ifdef __linux__
+  const char *current = std::getenv("APPIMAGE");
+  had_appimage = current != nullptr;
+  appimage = current ? current : "";
+  char name[1024];
+  if (!snesrecomp_exe_basename(name, sizeof(name))) return;
+  appimage_replaced = setenv("APPIMAGE", (data / name).c_str(), 1) == 0;
+  if (appimage_replaced) rom_cache = (data / "rom.cfg").u8string();
+#else
+  (void)data;
+#endif
+}
+
 /* `--name=value` or, for --game, `--name value`. */
 bool take(const char *name, int &i, int argc, char **argv, bool separate, std::string &out) {
   const size_t size = std::strlen(name);
@@ -144,6 +166,7 @@ extern "C" int MmxLauncherPrepare(int *argc, char ***argv, const MmxLauncherRom 
       }
       /* The host puts keybinds.ini beside the program named here. */
       if (!kept.empty()) kept[0] = (data / fs::u8path(kept[0]).filename()).u8string();
+      write_beside(data);
     } catch (const std::exception &e) {
       std::fprintf(stderr, "Cannot use the data folder %s: %s\n", data.u8string().c_str(), e.what());
       return MMX_EXIT_NO_DATA_FOLDER;
@@ -168,6 +191,19 @@ extern "C" void MmxLauncherApplySourceRoms(void) {
     mods->feature_resource_set_path(mods->ctx, "megaman-x.weapons.x2", "weapons", "x2-rom", x2_rom.c_str());
   if (!x3_rom.empty())
     mods->feature_resource_set_path(mods->ctx, "megaman-x.weapons.x3", "weapons", "x3-rom", x3_rom.c_str());
+}
+
+extern "C" const char *MmxLauncherRomCache(void) {
+  return rom_cache.empty() ? nullptr : rom_cache.c_str();
+}
+
+extern "C" void MmxLauncherShutdown(void) {
+#ifdef __linux__
+  if (!appimage_replaced) return;
+  appimage_replaced = false;
+  if (had_appimage) setenv("APPIMAGE", appimage.c_str(), 1);
+  else unsetenv("APPIMAGE");
+#endif
 }
 
 extern "C" bool MmxHostDataPath(const char *leaf, char *out, size_t size) {

@@ -13,7 +13,7 @@
 #include <vector>
 
 namespace fs = std::filesystem;
-static fs::path install, beside_appimage;
+static fs::path install;
 static std::string checked;
 static std::map<std::string, std::string> resources;
 
@@ -24,10 +24,19 @@ extern "C" int snesrecomp_abspath(const char *path, char *out, size_t size) {
 extern "C" int snesrecomp_install_dir_path(const char *leaf, char *out, size_t size) {
   return snprintf(out, size, "%s", (install / leaf).u8string().c_str()) < (int)size;
 }
-/* The same folder, except in a running AppImage. */
+/* As the host has it: on Linux, beside the file APPIMAGE names. */
+static fs::path program() {
+#ifdef __linux__
+  const char *image = std::getenv("APPIMAGE");
+  if (image && *image) return image;
+#endif
+  return install / "game-program";
+}
 extern "C" int snesrecomp_exe_dir_path(const char *leaf, char *out, size_t size) {
-  if (beside_appimage.empty()) return snesrecomp_install_dir_path(leaf, out, size);
-  return snprintf(out, size, "%s", (beside_appimage / leaf).u8string().c_str()) < (int)size;
+  return snprintf(out, size, "%s", (program().parent_path() / leaf).u8string().c_str()) < (int)size;
+}
+extern "C" int snesrecomp_exe_basename(char *out, size_t size) {
+  return snprintf(out, size, "%s", program().filename().u8string().c_str()) < (int)size;
 }
 extern "C" SnesRomVerdict snes_rom_identity_check_file(
     const char *path, const SnesRomRevision *, int, const char *, const char *,
@@ -94,6 +103,7 @@ int main() {
   assert(prepare(plain, out) == 0 && out == plain);
   assert(MmxHostDataPath("cache/x", path, sizeof(path)) && fs::u8path(path) == install / "cache/x");
   assert(fs::directory_iterator(root / "start") == fs::directory_iterator());
+  assert(!MmxLauncherRomCache() && !std::getenv("APPIMAGE"));
   set_data("");
 
   // --game, both spellings, made absolute and checked.
@@ -120,6 +130,8 @@ int main() {
   assert(resources.size() == 1 &&
          resources["megaman-x.weapons.x3/x3-rom"] == (root / "start" / "x3.sfc").u8string());
 
+  MmxLauncherShutdown();  // the game ends; the next start is an update
+
   // An update: changed and dropped packages follow, the player's files stay.
   write(data / "config.ini", "mine");
   write(data / "mods/preloaded/state.toml", "choices");
@@ -134,23 +146,41 @@ int main() {
   assert(read(data / "mods/preloaded/state.toml") == "choices");
   assert(read(data / "config.ini") == "mine");
 
+#ifdef __linux__
+  MmxLauncherShutdown();
+  assert(!std::getenv("APPIMAGE"));
+
   // A running AppImage: the program is in its mount, the packages beside its file.
   install = root / "mount/usr/bin";
-  beside_appimage = root / "release";
-  write(beside_appimage / "mods/preloaded/packages/three/1.0/manifest.toml", "three");
-  set_data((root / "appimage-data").u8string());
+  const std::string image = (root / "release/Game.AppImage").u8string();
+  setenv("APPIMAGE", image.c_str(), 1);
+  write(root / "release/mods/preloaded/packages/three/1.0/manifest.toml", "three");
+  const fs::path second = root / "appimage-data";
+  set_data(second.u8string());
   assert(prepare({"mmx"}, out) == 0);
-  assert(read(root / "appimage-data/mods/preloaded/packages/three/1.0/manifest.toml") == "three");
-  beside_appimage.clear();
+  assert(read(second / "mods/preloaded/packages/three/1.0/manifest.toml") == "three");
+  // While the game runs, the host's own files go to the data folder.
+  assert(snesrecomp_exe_dir_path("logs", path, sizeof(path)) && fs::u8path(path) == second / "logs");
+  assert(fs::u8path(MmxLauncherRomCache()) == second / "rom.cfg");
+  // Before a restart, the host finds the program again.
+  MmxLauncherShutdown();
+  assert(std::getenv("APPIMAGE") == image);
+  unsetenv("APPIMAGE");
 
-#ifdef __linux__
   // The same release unpacked into a plain folder: the program is in usr/bin.
   install = root / "unpacked/usr/bin";
   fs::create_directories(install);
   write(root / "unpacked/mods/preloaded/packages/four/1.0/manifest.toml", "four");
-  set_data((root / "unpacked-data").u8string());
-  assert(prepare({"mmx"}, out) == 0);
-  assert(read(root / "unpacked-data/mods/preloaded/packages/four/1.0/manifest.toml") == "four");
+  const fs::path third = root / "unpacked-data";
+  set_data(third.u8string());
+  for (int start = 0; start < 2; ++start) {  // and again after a restart
+    assert(prepare({"mmx"}, out) == 0);
+    assert(read(third / "mods/preloaded/packages/four/1.0/manifest.toml") == "four");
+    assert(snesrecomp_exe_dir_path("netplay_secret", path, sizeof(path)) &&
+           fs::u8path(path) == third / "netplay_secret");
+    MmxLauncherShutdown();
+    assert(!std::getenv("APPIMAGE"));
+  }
 #endif
 
   // A folder that can't be used is an error of its own.

@@ -32,6 +32,7 @@
 #include "netplay/snes_netplay.h"
 #include "host_paths.h"
 #include "mmx_launcher_data.h"
+#include "recomp_launcher.h"
 #include "execution_mode.h"
 
 #ifndef MMX_VARIANT_JP
@@ -392,6 +393,7 @@ static const SnesRomRevision kMmxRomCatalog[] = {
 static void MmxConfigureLauncher(struct RecompLauncherCGameInfo *info) {
   MmxArmorConfigureLauncher(info);
   MmxNetplayConfigureLauncher(info);
+  if (MmxLauncherRomCache()) info->rom_cache_path = MmxLauncherRomCache();
 }
 static bool MmxArmorBusterSelected(void) {return !MmxWeaponsCombatActive();}
 static uint8_t *MmxArmorBody(uint8_t *ram) {
@@ -470,6 +472,7 @@ int MMX_DESKTOP_ENTRY(int argc, char **argv) {
     .after_config = MmxAfterConfig, .after_run_frame = MmxAfterFrame,
     .configure_launcher = MmxConfigureLauncher,
     .mods_initialized = MmxLauncherApplySourceRoms,
+    .on_shutdown = MmxLauncherShutdown,
     .prepare_netplay = MmxNetplayPrepare,
     .netplay_ready = MmxNetplayReady,
     /* Gameplay Diagnostics: the host owns --replay-diagnostic, playback

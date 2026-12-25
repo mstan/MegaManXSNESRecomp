@@ -16,7 +16,8 @@ extern "C" {
  * files in. When it is an absolute path, settings, saves, key bindings, mod
  * choices and caches live there instead of beside the executable, and the
  * shipped mod packages are copied in. Relative paths in the command line then
- * start from that folder too, except the ROM paths above.
+ * start from that folder too, except the ROM paths above. On Linux, logs and
+ * the other files the shared host keeps beside the program go there too.
  *
  * With none of these, nothing here changes what the game does. */
 enum { MMX_EXIT_WRONG_ROM = 20, MMX_EXIT_NO_DATA_FOLDER = 21 };
@@ -38,6 +39,11 @@ void MmxLauncherApplySourceRoms(void);
 /* Absolute path of a file the game writes: in the launcher's data folder, or
  * beside the executable. */
 bool MmxHostDataPath(const char *leaf, char *out, size_t size);
+/* The shared launcher also writes rom.cfg beside the running program, whatever
+ * APPIMAGE says. Where it goes instead, or NULL to leave it alone. */
+const char *MmxLauncherRomCache(void);
+/* Before the host restarts itself: the next process finds the program again. */
+void MmxLauncherShutdown(void);
 #ifdef __cplusplus
 }
 #endif
