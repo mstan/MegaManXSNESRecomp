@@ -42,14 +42,6 @@
   ],
   "settings": [
     {
-      "id": "start", "label": "Play opens", "in": "args",
-      "help": "The game's own launcher has the mods (such as Zero and co-op), online play and controls. Ctrl+L or Select+L3 opens it during play too.",
-      "choices": [
-        { "label": "The game", "args": [] },
-        { "label": "The game's own launcher", "args": ["--launcher"] }
-      ]
-    },
-    {
       "id": "window", "label": "Window", "group": "Picture",
       "choices": [
         { "label": "Windowed", "set": { "Graphics/Fullscreen": "0" } },
@@ -133,7 +125,7 @@
   "actions": [
     { "id": "saves", "label": "Open Saves Folder", "open": "saves" },
     { "id": "screenshots", "label": "Open Screenshots Folder", "open": "screenshots" },
-    { "id": "mods", "label": "Open Mods Folder", "help": "Turn mods on, and add a .snesmod file, in the game's own launcher.", "open": "mods" }
+    { "id": "mods", "label": "Open Mods Folder", "help": "Turn mods on, and add a .snesmod file, in the game's own launcher. Ctrl+L or Select+L3 opens it during play.", "open": "mods" }
   ],
   "exit_codes": {
     "20": "That isn't the Mega Man X (USA) (Rev 1) ROM. Pick your copy again on the game's page. It has to be the .sfc or .smc file itself, not a zip.",
