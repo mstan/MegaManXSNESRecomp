@@ -1,5 +1,5 @@
 #include "mod_runtime.h"
-#include "host_paths.h"
+#include "mmx_launcher_data.h"
 #include "recomp_launcher.h"
 #include "snes/interp_bridge.h"
 #include "mmx_password_save.h"
@@ -39,7 +39,7 @@ static void activate(void) {
     /* The existing Mods resource picker persists an absolute filename. */
     if (strlen(resource.path) >= sizeof(path)) return;
     snprintf(path, sizeof(path), "%s", resource.path);
-  } else if (!snesrecomp_exe_dir_path("mmx-password.srm", path, sizeof(path))) {
+  } else if (!MmxHostDataPath("mmx-password.srm", path, sizeof(path))) {
     fprintf(stderr, "[mmx-password] Cannot locate executable directory\n");
     return;
   }

@@ -1,7 +1,7 @@
 #include "mmx_boss_rush.h"
 #include "mmx_boss_rush_audio.h"
 #include "mmx_boss_rush_score.h"
-#include "host_paths.h"
+#include "mmx_launcher_data.h"
 #include "mmx_coop.h"
 #include "mmx_renderer.h"
 #include "mmx_render_assets.h"
@@ -331,7 +331,7 @@ void MmxBossRushHostFrame(void) {
   static bool score_opened,score_warned;
   if(!score_opened) {
     char path[4096];score_opened=true;
-    if(!snesrecomp_exe_dir_path("mmx-boss-rush-score.dat",path,sizeof(path)) || !MmxBossRushScoreOpen(path))
+    if(!MmxHostDataPath("mmx-boss-rush-score.dat",path,sizeof(path)) || !MmxBossRushScoreOpen(path))
       fprintf(stderr,"[mmx-rush] high score could not be loaded; existing record left unchanged\n");
   }
   MmxBossRushState result=MmxBossRushGetState();

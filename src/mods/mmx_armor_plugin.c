@@ -1,5 +1,5 @@
 #include "mod_runtime.h"
-#include "host_paths.h"
+#include "mmx_launcher_data.h"
 #include "snes/interp_bridge.h"
 #include "mmx_armor.h"
 #include "mmx_source_assets.h"
@@ -99,7 +99,7 @@ static void activate(void) {
     preparation_failed(error);return;
   }
   snprintf(leaf,sizeof(leaf),"cache/mmx-source/x%u-armor-v8.bin",game);
-  if(!snesrecomp_exe_dir_path(leaf,output,sizeof(output))) {
+  if(!MmxHostDataPath(leaf,output,sizeof(output))) {
     preparation_failed("Cannot resolve the local armor cache directory.");return;
   }
   if(!MmxArmorAssetsBuild(source,game,output,error,sizeof(error)) || !MmxArmorLoad(output,game)) {
