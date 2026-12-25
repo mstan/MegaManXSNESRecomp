@@ -40,15 +40,28 @@ void write(const fs::path &path, const std::string &bytes) {
   if (!out) throw std::runtime_error("Cannot write " + path.u8string());
 }
 
+/* The packages the release ships: beside the program, beside its AppImage, or
+ * at the top of an unpacked AppImage, whose program is in usr/bin. */
+fs::path shipped_packages() {
+  std::vector<fs::path> places;
+  char path[4096];
+  if (snesrecomp_install_dir_path(kPackages, path, sizeof(path))) places.push_back(fs::u8path(path));
+  if (snesrecomp_exe_dir_path(kPackages, path, sizeof(path))) places.push_back(fs::u8path(path));
+#ifdef __linux__
+  if (snesrecomp_install_dir_path("../../", path, sizeof(path))) places.push_back(fs::u8path(path) / kPackages);
+#endif
+  for (const fs::path &place : places)
+    if (fs::is_directory(place)) return place;
+  return {};
+}
+
 /* The host reads its mod catalog and the player's choices from one folder.
  * Keep the packages there the same as the shipped ones: copy what changed, and
  * remove what an update no longer ships. Packages the player added and
  * state.toml are not in the list, so they stay. */
 void stage_packages(const fs::path &data) {
-  char installed[4096];
-  if (!snesrecomp_install_dir_path(kPackages, installed, sizeof(installed))) return;
-  const fs::path from = fs::u8path(installed), to = data / kPackages;
-  if (!fs::is_directory(from)) return;
+  const fs::path from = shipped_packages(), to = data / kPackages;
+  if (from.empty()) return;
   std::set<std::string> shipped;
   for (const auto &entry : fs::recursive_directory_iterator(from)) {
     if (!entry.is_regular_file()) continue;

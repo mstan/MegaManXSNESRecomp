@@ -13,7 +13,7 @@
 #include <vector>
 
 namespace fs = std::filesystem;
-static fs::path install;
+static fs::path install, beside_appimage;
 static std::string checked;
 static std::map<std::string, std::string> resources;
 
@@ -21,11 +21,13 @@ static std::map<std::string, std::string> resources;
 extern "C" int snesrecomp_abspath(const char *path, char *out, size_t size) {
   return snprintf(out, size, "%s", fs::absolute(fs::u8path(path)).u8string().c_str()) < (int)size;
 }
-extern "C" int snesrecomp_exe_dir_path(const char *leaf, char *out, size_t size) {
+extern "C" int snesrecomp_install_dir_path(const char *leaf, char *out, size_t size) {
   return snprintf(out, size, "%s", (install / leaf).u8string().c_str()) < (int)size;
 }
-extern "C" int snesrecomp_install_dir_path(const char *leaf, char *out, size_t size) {
-  return snesrecomp_exe_dir_path(leaf, out, size);
+/* The same folder, except in a running AppImage. */
+extern "C" int snesrecomp_exe_dir_path(const char *leaf, char *out, size_t size) {
+  if (beside_appimage.empty()) return snesrecomp_install_dir_path(leaf, out, size);
+  return snprintf(out, size, "%s", (beside_appimage / leaf).u8string().c_str()) < (int)size;
 }
 extern "C" SnesRomVerdict snes_rom_identity_check_file(
     const char *path, const SnesRomRevision *, int, const char *, const char *,
@@ -131,6 +133,25 @@ int main() {
   assert(read(packages / "added/1.0/manifest.toml") == "added");
   assert(read(data / "mods/preloaded/state.toml") == "choices");
   assert(read(data / "config.ini") == "mine");
+
+  // A running AppImage: the program is in its mount, the packages beside its file.
+  install = root / "mount/usr/bin";
+  beside_appimage = root / "release";
+  write(beside_appimage / "mods/preloaded/packages/three/1.0/manifest.toml", "three");
+  set_data((root / "appimage-data").u8string());
+  assert(prepare({"mmx"}, out) == 0);
+  assert(read(root / "appimage-data/mods/preloaded/packages/three/1.0/manifest.toml") == "three");
+  beside_appimage.clear();
+
+#ifdef __linux__
+  // The same release unpacked into a plain folder: the program is in usr/bin.
+  install = root / "unpacked/usr/bin";
+  fs::create_directories(install);
+  write(root / "unpacked/mods/preloaded/packages/four/1.0/manifest.toml", "four");
+  set_data((root / "unpacked-data").u8string());
+  assert(prepare({"mmx"}, out) == 0);
+  assert(read(root / "unpacked-data/mods/preloaded/packages/four/1.0/manifest.toml") == "four");
+#endif
 
   // A folder that can't be used is an error of its own.
   write(root / "file", "");
