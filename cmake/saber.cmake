@@ -199,7 +199,6 @@ if(MMX_STATE_TESTS AND TARGET mmx_state_tests)
             set_property(TARGET mmx_saber_rom_tests PROPERTY ${_property} "${_value}")
         endif()
     endforeach()
-    add_dependencies(mmx_saber_rom_tests MegaManXSNESRecomp_widescreen_overrides)
     add_dependencies(mmx_saber_rom_tests saber_embedded_source)
 endif()
 
