@@ -121,7 +121,10 @@
     "saves": [{ "path": "{data}/saves" }],
     "mods": [{ "path": "{data}/mods/preloaded/packages" }],
     "screenshots": [{ "path": "{data}/screenshots" }],
-    "logs": [{ "path": "{install}/logs" }]
+    "logs": [
+      { "path": "{install}/logs", "if": "{install}/MegaManXSNESRecomp.exe" },
+      { "path": "{data}/logs" }
+    ]
   },
   "actions": [
     { "id": "saves", "label": "Open Saves Folder", "open": "saves" },
