@@ -3,7 +3,7 @@ id = "megaman-x.accessibility.gameplay-qol"
 version = "1.0.0"
 name = "Mega Man X Gameplay Convenience"
 author = "mstan"
-description = "Optional stage, Sub-Tank and held-Dash jump conveniences."
+description = "Optional stage, Sub-Tank and Dash conveniences."
 license = "MIT"
 resolver = "declarative"
 save_compatibility = "shared"
@@ -51,3 +51,13 @@ default_enabled = false
 [[plugin]]
 feature = "ground_jump"
 id = "megaman-x.qol.ground-jump"
+
+[[feature]]
+id = "no_double_tap_dash"
+name = "Disable Double-Tap Dash"
+description = "Tapping Left or Right twice no longer dashes. The Dash button still works."
+group = "Movement"
+default_enabled = false
+[[plugin]]
+feature = "no_double_tap_dash"
+id = "megaman-x.qol.no-double-tap-dash"

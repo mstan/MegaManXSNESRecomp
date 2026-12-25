@@ -133,6 +133,10 @@ int main(void) {
   assert(MmxZeroUpgradeBits(0x81971c, 0) == 0);
   asset("zero-test.bin"); assert(MmxZeroLoad("zero-test.bin"));
   assert(MmxZeroUpgradeBits(0x81971c, 2) == 10);
+  MmxZeroSetDoubleTapDash(false); /* Double tap off; the Dash button and slides stay. */
+  assert(MmxZeroUpgradeBits(0x81971c, 0xff) == 0xf7 && MmxZeroUpgradeBits(0x01971c, 0) == 0);
+  assert(MmxZeroUpgradeBits(0x819793, 2) == 10 && MmxZeroUpgradeBits(0x8198fc, 2) == 10);
+  MmxZeroSetDoubleTapDash(true);
   ram[0xbc8]=0x52;ram[0xbc9]=0xa5;
   assert(MmxZeroHeadProbe(ram,0xba8,0xed)==0xe5);
   assert(MmxZeroHeadProbe(ram,0xba8,0)==0);
