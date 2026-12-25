@@ -31,6 +31,7 @@
 #include "mmx_boss_rush_audio.h"
 #include "netplay/snes_netplay.h"
 #include "host_paths.h"
+#include "mmx_launcher_data.h"
 #include "execution_mode.h"
 
 #ifndef MMX_VARIANT_JP
@@ -468,11 +469,16 @@ int MMX_DESKTOP_ENTRY(int argc, char **argv) {
     .window_base_height = MmxDisplay_GetWindowBaseHeight,
     .after_config = MmxAfterConfig, .after_run_frame = MmxAfterFrame,
     .configure_launcher = MmxConfigureLauncher,
+    .mods_initialized = MmxLauncherApplySourceRoms,
     .prepare_netplay = MmxNetplayPrepare,
     .netplay_ready = MmxNetplayReady,
     /* Gameplay Diagnostics: the host owns --replay-diagnostic, playback
      * isolation, the audio report, exit status and draining. */
     .replay_session = &kMmxReplaySession,
   };
+  const MmxLauncherRom launcher_rom = {game.rom_revisions, game.num_rom_revisions,
+    game.expected_sha256_hex, game.display_name, game.rom_help};
+  const int refused = MmxLauncherPrepare(&argc, &argv, &launcher_rom, kMmxDefaultConfig);
+  if (refused) return refused;
   return snesrecomp_desktop_main(&game, argc, argv);
 }

@@ -130,7 +130,7 @@ function(add_mmx_variant TARGET GEN_DIR CFG_DIR)
     set(_mmx_sources
         src/main.c src/mmx_netplay.c src/mmx_display.c src/mmx_render_assets.c src/mmx_wide_policy.c
         src/mmx_00.c src/gen_stubs.c src/mmx_cpu_infra.c src/mmx_rtl.c
-        src/mmx_spc_player.c src/mmx_replay.c src/mods/mmx_diagnostics_plugin.c
+        src/mmx_spc_player.c src/mmx_replay.c src/mods/mmx_diagnostics_plugin.c src/mmx_launcher_data.cpp
         src/mmx_damage.c src/mods/mmx_damage_plugin.c
         src/mods/mmx_widescreen_plugin.c src/mods/mmx_msu1_plugin.c
         src/mods/mmx_hadouken_plugin.c src/mods/mmx_password_plugin.c src/mods/mmx_boss_rush_plugin.c src/mmx_password_save.cpp
@@ -243,6 +243,10 @@ if(BUILD_TESTING)
     target_include_directories(mmx_password_save_test PRIVATE src)
     target_compile_features(mmx_password_save_test PRIVATE cxx_std_17)
     add_test(NAME mmx_password_save COMMAND mmx_password_save_test)
+    add_executable(mmx_launcher_data_test tests/mmx_launcher_data_test.cpp src/mmx_launcher_data.cpp)
+    target_include_directories(mmx_launcher_data_test PRIVATE src ${SNESRECOMP_ROOT}/runner/src ${RECOMP_UI_ROOT}/src)
+    target_compile_features(mmx_launcher_data_test PRIVATE cxx_std_17)
+    add_test(NAME mmx_launcher_data COMMAND mmx_launcher_data_test)
     add_executable(mmx_display_test tests/mmx_display_test.c src/mmx_display.c)
     target_include_directories(mmx_display_test PRIVATE src ${SNESRECOMP_ROOT}/runner/src)
     add_test(NAME mmx_display_geometry COMMAND mmx_display_test)
@@ -326,7 +330,7 @@ if(BUILD_TESTING)
     target_include_directories(mmx_render_capture_native PRIVATE src ${SNESRECOMP_ROOT}/runner/src)
     target_compile_features(mmx_render_capture_native PRIVATE cxx_std_17)
     target_compile_definitions(mmx_render_capture_native PRIVATE MMX_NATIVE_RASTER=1)
-    foreach(mmx_test mmx_boss_rush_test mmx_boss_rush_score_test mmx_msu1_test mmx_display_test mmx_wide_policy_test mmx_renderer_test mmx_password_save_test mmx_zero_test)
+    foreach(mmx_test mmx_boss_rush_test mmx_boss_rush_score_test mmx_msu1_test mmx_display_test mmx_wide_policy_test mmx_renderer_test mmx_password_save_test mmx_launcher_data_test mmx_zero_test)
         if(MSVC)
             target_compile_options(${mmx_test} PRIVATE /UNDEBUG)
         else()
