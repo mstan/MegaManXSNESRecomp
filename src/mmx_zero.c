@@ -582,8 +582,11 @@ void MmxZeroSlideTick(uint8_t r[0x20000]) {
   if (!slide_blocked(r) || r[0xbaa] != 0 || word(r + 0xbc8) != 0xa552) return;
   r[0xbaa] = 0x14; r[0xbab] = 0;
 }
+static bool double_tap_dash = true;
+void MmxZeroSetDoubleTapDash(bool enabled) { double_tap_dash = enabled; }
 unsigned MmxZeroUpgradeBits(unsigned pc, unsigned original) {
   original=MmxArmorUpgradeBits(pc,original);
+  if ((pc & 0x7fffff) == 0x01971c && !double_tap_dash) return original & ~8u;
   if (!MmxZeroActive()) return original;
   switch (pc & 0x7fffff) {
     case 0x01971c: case 0x019793: case 0x0198fc: return original | 8;

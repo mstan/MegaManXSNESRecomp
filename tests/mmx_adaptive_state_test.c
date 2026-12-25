@@ -59,6 +59,7 @@ static void zero_capture(const char *base, const char *suffix) {
 #include "mmx_zero_modern_test.inc"
 #include "mmx_graphics_pacing_test.inc"
 #include "mmx_hitbox_overlay_test.inc"
+#include "mmx_weapon_leave_test.inc"
 #include "mmx_zero_saber_perf_test.inc"
 #include "mmx_saber_lock_test.inc"
 #include "mmx_coop_replay_test.inc"
@@ -2101,6 +2102,7 @@ int main(int argc, char **argv) {
     puts("MMX NETPLAY FIXTURE CREATED");
     return 0;
   }
+  if(getenv("MMX_WEAPON_LEAVE_TEST")) {weapon_leave_checks(getenv("MMX_WEAPONS_TEST_ASSETS"),getenv("MMX_ZERO_TEST_ASSETS"),start,cap);return 0;}
   if(getenv("MMX_MAGIC_CARPET_TEST")) {magic_carpet_checks(getenv("MMX_MAGIC_CARPET_TEST"),start,expected,actual,cap);return 0;}
   if(getenv("MMX_BOSS_RUSH_TEST")) {rush_runtime_checks(start,expected,actual,cap);return 0;}
   if(getenv("MMX_ZERO_SABER_PERF_TEST")) {

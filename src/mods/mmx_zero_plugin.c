@@ -85,6 +85,12 @@ static void hook(CpuState *cpu, uint32_t pc) {
       cpu->P = (cpu->P & ~0x82) | (cpu->_flag_Z ? 2 : 0) | (cpu->_flag_N ? 128 : 0);
       break;
     }
+    /* $00:DB3F clears $0BA8 onward, and with it X's weapon $0BDB: stage clear,
+     * exit, death, game over, stage select and stage entry all call it. */
+    case 0x00db3f: MmxWeaponsPlayerReset(); MmxCoopPlayerReset(); break;
+    /* Two scenes store the buster themselves: the arm-upgrade capsule at
+     * $07:CCF2 and a scripted walk at $08:D6CE. */
+    case 0x07ccc9: case 0x08d6c1: MmxWeaponsUnequip(g_ram); break;
     case 0x009dca: MmxZeroHealthRespawn(g_ram); break;
     case 0x00d6a7: MmxRendererObserveObject(g_ram, (uint16_t)(cpu->D + cpu->X)); break;
     case 0x00d76a: MmxRendererRecordPiece(g_ram, cpu->D); break;
@@ -226,7 +232,7 @@ static bool zero_terrain_solid(const uint8_t *r, int x, int y) {
 void MmxZeroRegisterHooks(void) {
   MmxZeroSetTerrainQuery(zero_terrain_solid);
   MmxArmorSetTerrainQuery(zero_terrain_solid);
-  const unsigned pcs[] = {0x00bb12, 0x009dca, 0x00d6a7, 0x00d76a, 0x01971f, 0x019796, 0x0198ff,
+  const unsigned pcs[] = {0x00bb12, 0x00db3f, 0x07ccc9, 0x08d6c1, 0x009dca, 0x00d6a7, 0x00d76a, 0x01971f, 0x019796, 0x0198ff,
                           0x019ea8, 0x019eae, 0x019ef9, 0x019f59, 0x0499a7,
                           0x018151, 0x01815c, 0x018165, 0x019d47, 0x0194af, 0x00d3e7, 0x00d4f4, 0x00d511, 0x049e1d, 0x049e3a, 0x049e45, 0x049e76, 0x049c19, 0x048f07, 0x048eea, 0x018b04, 0x0491dc, 0x02823e,
                           0x01898e, 0x018999, 0x018965,

@@ -5299,7 +5299,7 @@ address	kind	name	project_name
 87CC84	opcode	capsle_4d_ActionTable_text_03	-
 87CCB2	opcode	capsle_4d_ActionTable_beamUpgrade_04	-
 87CCB7	pointer16	capsle_4d_do_beamUpgrade	-
-87CCC9	opcode	capsle_4d_do_beamUpgrade_00	-
+87CCC9	opcode	capsle_4d_do_beamUpgrade_00	bank_87_CCC9
 87CD24	opcode	capsle_4d_do_beamUpgrade_01	-
 87CD49	opcode	capsle_4d_do_beamUpgrade_02	-
 87CD6B	opcode	capsle_4d_do_beamUpgrade_03	-
