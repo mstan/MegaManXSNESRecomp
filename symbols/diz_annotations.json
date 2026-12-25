@@ -36,7 +36,7 @@
     "text": 44,
     "unknown": 51
   },
-  "overlay_symbols": 1354,
+  "overlay_symbols": 1352,
   "instruction_count": 85569,
   "instruction_boundary_mismatches": [
     "02A981"
@@ -31847,7 +31847,7 @@
       "address": "87CCC9",
       "name": "capsle_4d_do_beamUpgrade_00",
       "kind": "opcode",
-      "project_name": ""
+      "project_name": "bank_87_CCC9"
     },
     {
       "address": "87CD24",

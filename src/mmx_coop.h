@@ -105,6 +105,7 @@ bool MmxCoopFindLanding(const uint8_t ram[0x20000],uint16_t *x,uint16_t *y);
 /* Caller must first validate the landing space. This does not grant re-entry
  * to a fallen player, and must not become the public join path by itself. */
 bool MmxCoopPlacePartner(uint8_t ram[0x20000], uint16_t x, uint16_t y);
+void MmxCoopPlayerReset(void);
 void MmxCoopRegisterHooks(void);
 /* Host side, before each frame: ROM-dependent hook setup. */
 void MmxCoopHostFrame(void);

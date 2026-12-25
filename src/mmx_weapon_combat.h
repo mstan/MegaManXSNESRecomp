@@ -39,6 +39,8 @@ unsigned MmxWeaponsTimePhase(const MmxWeaponCombatState *state);
 unsigned MmxWeaponsTerrainClass(const uint8_t ram[0x20000],int x,int y);
 bool MmxWeaponsTerrainSolid(const uint8_t ram[0x20000],int x,int y,bool floor,int *surface);
 bool MmxWeaponsCombatActive(void);
+void MmxWeaponsUnequip(uint8_t ram[0x20000]);
+void MmxWeaponsPlayerReset(void);
 void MmxWeaponsPlayerTick(uint8_t ram[0x20000]);
 void MmxWeaponsPlayerMotion(uint8_t ram[0x20000],unsigned object);
 bool MmxWeaponsFrameTick(uint8_t ram[0x20000]);

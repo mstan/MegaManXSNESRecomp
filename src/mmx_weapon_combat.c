@@ -166,6 +166,26 @@ static void animation_step(MmxWeaponShot *s) {
   }
   animation_record(s,next);
 }
+static void equip(uint8_t *r,MmxWeaponsState s,unsigned weapon) {
+  MmxZeroCancel(r); stop_charge(r); MmxWeaponsCancelShots(r);
+  s.weapon=(uint8_t)weapon; s.charge=s.cooldown=0; MmxWeaponsSetState(s);
+  /* Native $81:9A49 restores +$67 from $86:BAB8 on a weapon change.
+   * Buster entry is three; leaving zero makes $81:93B5 reject all fire. */
+  r[0xbdb]=0; r[0xc0f]=3; r[0x1f12]=weapon ? 0 : 4;
+}
+/* A native script puts X back on the buster in the middle of a stage. */
+void MmxWeaponsUnequip(uint8_t r[0x20000]) {
+  if (MmxWeaponsActive()) equip(r,MmxWeaponsGetState(),0);
+}
+/* The original forgets the weapon whenever it clears the player block. The
+ * block is about to be cleared, so shots need no native cleanup of their own.
+ * Energy is world inventory and stays, like X1's at $1F87. */
+void MmxWeaponsPlayerReset(void) {
+  if (!MmxWeaponsEnabled()) return;
+  MmxWeaponsState s=MmxWeaponsGetState();
+  s.page=s.weapon=s.menu_page=0; s.charge=s.cooldown=0;
+  MmxWeaponsSetState(s); MmxWeaponsCancelShots(NULL);
+}
 static void cycle_weapon(uint8_t *r) {
   MmxWeaponsState s=MmxWeaponsGetState();
   if (!s.page) return; /* X1 keeps its native ownership-aware cycle. */
@@ -182,12 +202,7 @@ static void cycle_weapon(uint8_t *r) {
       r[0x1f23] || (r[0xbdd] && !bubble_shield) || r[0x1f31] ||
       r[0xbaa]==0x18 || r[0xbaa]==0x42) return;
   unsigned weapon=held==0x30 ? 0 : (s.weapon+(pressed&0x20 ? 8 : 1))%9;
-  if (weapon==s.weapon) return;
-  MmxZeroCancel(r); stop_charge(r); MmxWeaponsCancelShots(r);
-  s.weapon=(uint8_t)weapon; s.charge=s.cooldown=0; MmxWeaponsSetState(s);
-  /* Native $81:9A49 restores +$67 from $86:BAB8 on a weapon change.
-   * Buster entry is three; leaving zero makes $81:93B5 reject all fire. */
-  r[0xbdb]=0; r[0xc0f]=3; r[0x1f12]=weapon ? 0 : 4;
+  if (weapon!=s.weapon) equip(r,s,weapon);
 }
 static MmxWeaponShot *speed_dash(void) {
   for (unsigned i=0;i<8;++i) if (combat.shots[i].active && combat.shots[i].age &&

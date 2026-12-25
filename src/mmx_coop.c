@@ -247,6 +247,11 @@ void MmxCoopInitialize(uint8_t *r) {
   state.enrolled=1;state.stage_pending=2;
   MmxWeaponsPartnerCombat(&partner->combat);
 }
+/* The native reset to the buster, for X1 and imported selections alike. */
+static void unequip(MmxCoopPlayer *p) {
+  p->body[0x33]=0;p->weapons.page=p->weapons.weapon=p->weapons.menu_page=0;
+  p->weapons.charge=p->weapons.cooldown=0;
+}
 static void lift_close(void);
 static bool input_previous_valid[2]; /* see MmxCoopApplyInput */
 static uint16_t input_previous[2];
@@ -289,12 +294,12 @@ bool MmxCoopFrameTick(uint8_t *r) {
     MmxCoopPlayer *p=&state.players[1];p->status=MMX_COOP_ABSENT;
     /* Match native P1's buster reset, for X1 and imported selections alike.
      * Voluntary withdrawal and scene transport retain their own selection. */
-    p->body[0x33]=0;p->weapons.page=p->weapons.weapon=p->weapons.menu_page=0;
+    unequip(p);
     p->body[0x27]=r[0x1f9a]|128;
     memset(p->energy,0,sizeof(p->energy));
     for(unsigned i=1;i<16;i+=2)p->energy[i]=28;
     memset(p->weapons.energy,28,sizeof(p->weapons.energy));
-    memset(p->weapons.fraction,0,sizeof(p->weapons.fraction));p->weapons.charge=p->weapons.cooldown=0;
+    memset(p->weapons.fraction,0,sizeof(p->weapons.fraction));
     memset(&p->combat,0,sizeof(p->combat));memset(p->shots,0,sizeof(p->shots));
     memset(&p->zero,0,sizeof(p->zero));p->zero.active_x=p->character==MMX_COOP_X;
     state.stage_pending=state.enrolled?2:0;
@@ -423,7 +428,7 @@ static void place_other(uint8_t *r,uint16_t x,uint16_t y,bool preserve) {
   MmxCoopPlayer *p = &state.players[state.current^1];
   const MmxCoopPlayer *source=&state.players[state.current];
   unsigned hp=preserve ? p->body[0x27]&127 : r[0x1f9a];
-  unsigned weapon=preserve ? p->body[0x33] : 0;
+  unsigned weapon=p->body[0x33];
   /* Use native player setup fields, but never inherit P1's hurt, charge,
    * movement or weapon counters. Personal inventory survives withdrawal. */
   memcpy(p->body, source->body, sizeof(p->body));
@@ -454,7 +459,8 @@ static void place_other(uint8_t *r,uint16_t x,uint16_t y,bool preserve) {
   p->body[4] = p->body[7] = 0;
   p->body[5] = (uint8_t)x; p->body[6] = (uint8_t)(x >> 8);
   p->body[8] = (uint8_t)y; p->body[9] = (uint8_t)(y >> 8);
-  p->body[0x27] = (uint8_t)(hp|128);p->body[0x33]=(uint8_t)weapon;
+  p->body[0x27] = (uint8_t)(hp|128);
+  if(preserve) p->body[0x33]=(uint8_t)weapon; else unequip(p);
   putword(p->body+0x22,x);putword(p->body+0x24,y);
   p->shot_command=0;p->hud_state=2;
   p->status = MMX_COOP_ALIVE;
@@ -2105,6 +2111,15 @@ static void learner_hurt_hook(CpuState *cpu,uint32_t pc) {
   unsigned damage=contact ? g_ram[(cpu->D+0x26)&0xffff] : g_ram[0xbce];
   if(damage>=0x7f && !ghost_active()) state.learner_away=LEARNER_RESCUE;
   if(contact) g_ram[0]=0; else g_ram[0xbce]=0; /* $9F45 then skips the subtraction. */
+}
+/* The native player clear is the team's: neither seat keeps a weapon that the
+ * next select or $00:9D9E would bring back. */
+void MmxCoopPlayerReset(void) {
+  if(!enabled || !state.initialized) return;
+  for(unsigned seat=0;seat<2;++seat) {
+    MmxCoopPlayer *p=&state.players[seat];
+    unequip(p);memset(&p->combat,0,sizeof(p->combat));
+  }
 }
 static void death_hook(CpuState *cpu,uint32_t pc) {
   if(!enabled || !state.initialized || state.menu_owner) return;
