@@ -24,19 +24,23 @@ static void fire_intent(bool ready,bool *held,bool *pressed) {
 
 static bool player_fire_input(const uint8_t *ram) {
   /* The title cursor also runs the player shot routine. Never synthesize a
-   * charge there, or its looping sound carries over into Option Mode.
-   * $81:9FE1 already repeats Fire Wave (weapon offset 8) before dispatch. */
+   * charge there, or its looping sound carries over into Option Mode. */
   return ram[0xd1]==2 && ram[0xd2]==4 && ram[0xd3]==4 &&
-      ram[0xba9]==2 && ram[0xbdb]!=8 && !MmxZeroActive();
+      ram[0xba9]==2 && !MmxZeroActive();
 }
 
+/* $81:9FE1 already repeats Fire Wave (weapon offset 8) before dispatch, from
+ * its own read of held Shot. Its shots stay native; only its charge is ours. */
+static bool repeats_natively(const uint8_t *ram) {return ram[0xbdb]==8;}
+
 static void armor_fire_intent(const uint8_t *ram,bool ready,bool *held,bool *pressed) {
-  if(player_fire_input(ram))fire_intent(ready,held,pressed);
+  if(player_fire_input(ram) && !repeats_natively(ram))fire_intent(ready,held,pressed);
 }
 
 unsigned MmxFireControlsShotRead(CpuState *cpu,unsigned original,bool held_read) {
   if((!auto_charge_enabled && !rapid_fire_enabled) || cpu->D!=0xba8 ||
       !player_fire_input(g_ram) || MmxWeaponsGetState().weapon || MmxArmorOwnsFireInput())return original;
+  if(!held_read && repeats_natively(g_ram))return original;
   bool held=(g_ram[0xbdf]&64)!=0,pressed=(g_ram[0xbe3]&64)!=0;
   bool ready=!g_ram[0xbdb] &&
       (MmxArmorEnabled()?MmxArmorBusterReady():g_ram[0xc00]==4);
