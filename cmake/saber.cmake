@@ -199,8 +199,11 @@ if(MMX_STATE_TESTS AND TARGET mmx_state_tests)
             set_property(TARGET mmx_saber_rom_tests PROPERTY ${_property} "${_value}")
         endif()
     endforeach()
-    add_dependencies(mmx_saber_rom_tests MegaManXSNESRecomp_widescreen_overrides)
     add_dependencies(mmx_saber_rom_tests saber_embedded_source)
+    # The engine gives mmx_state_tests the game's build identity only after
+    # this copy of its sources.
+    cmake_language(EVAL CODE
+        "cmake_language(DEFER CALL target_sources mmx_saber_rom_tests PRIVATE [[${CMAKE_CURRENT_BINARY_DIR}/MegaManXSNESRecomp-netplay-identity.c]])")
 endif()
 
 if(BUILD_TESTING)
@@ -334,6 +337,7 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/mmx_boss_rush.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/mmx_boss_rush_draw.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/mmx_boss_rush_score.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/mmx_ppu_brightness_rule.c"
         "${_saber_assets_source}"
         "${SNESRECOMP_ROOT}/runner/src/sha256.c")
     target_link_libraries(mmx_saber_renderer_draw_test PRIVATE recomp-mod-core::core) # sha256.c
