@@ -740,7 +740,41 @@ static bool sealed_arena_excludes_partner(const uint8_t *r) {
   unsigned x=word(state.players[state.anchor^1].body+5);
   return x<left || x>=right+256u;
 }
+/* Thunder Slimer ($84:B0CA) records the camera limits while they are still
+ * sliding toward the opened room and restores them when it dies. One player
+ * walking in alone has moved the slide on far enough by then. With two, the
+ * shared camera reaches the boss early, so the record could hold a right
+ * limit back in the approach and the defeat scrolled the room left. Until the
+ * boss seals the room, its record is the stage's own limits.
+ * Returns true while the boss waits for a player to walk in. */
+static bool slimer_waits(uint8_t *r) {
+  static const uint16_t limit[4]={0x1e5e,0x1e60,0x1e68,0x1e6e};
+  for(unsigned d=0xe68;d<0x1228;d+=64)
+    if(r[d] && r[d+10]==3 && r[d+1]==2 && !r[d+2] && !r[d+3]) {
+      for(unsigned i=0;i<4;++i) putword(r+0x1d384+2*i,word(r+limit[i]));
+      return true;
+    }
+  return false;
+}
+/* Its gate can close with one player on each side. Only the world actor
+ * starts the fight, so the player inside takes the world and the other is
+ * beamed in. */
+static bool slimer_gate_divides(uint8_t *r) {
+  const MmxCoopPlayer *a=&state.players[0],*b=&state.players[1];
+  /* Learner Mode's P1 alone moves the camera, so he is always inside. */
+  if(!slimer_waits(r) || learner_mode || a->status!=MMX_COOP_ALIVE || b->status!=MMX_COOP_ALIVE ||
+      !(a->body[0x27]&127) || !(b->body[0x27]&127)) return false;
+  unsigned inside=word(b->body+5)>word(a->body+5);
+  int from=(int)word(state.players[inside^1].body+5),to=(int)word(state.players[inside].body+5);
+  int y=(int)word(state.players[inside].body+8)-8;
+  bool shut=false;
+  for(int x=from;x<to && !shut;++x) shut=MmxWeaponsTerrainSolid(r,x,y,true,NULL);
+  if(!shut) return false;
+  if(state.anchor!=inside) {state.anchor=(uint8_t)inside;MmxCoopSelect(r,inside);}
+  return true;
+}
 static bool scene_tick(uint8_t *r) {
+  if(!state.scene_owner && slimer_gate_divides(r)) begin_scene(r);
   /* Capsule acquisition deliberately clears the body lock ($87:CD20).
    * $1F48 stays set through the subsequent recorded-input demonstration,
    * until $87:CE06. $1F3B clears earlier, before that demonstration starts. */

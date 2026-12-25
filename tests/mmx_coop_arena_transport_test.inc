@@ -60,11 +60,28 @@ static void coop_arena_transport_checks(const char *assets) {
     eagle_putword(g_ram+0xbb0,943);eagle_putword(g_ram+0xbcc,943);
   }
   fprintf(stderr,"pre-approach Slimer slot=%04x (zero means not yet produced)\n",boss);
-  bool gathered=false,returned=false,controls=false;
+  bool gathered=false,returned=false,controls=false,waiting=false;
   for(unsigned t=0;t<900;++t) {
     for(unsigned character=0;character<2;++character) {
       uint8_t *body=MmxCoopCharacterBody(g_ram,character);
       if(body){body[0x27]=32;body[0x6b]=240;body[0x8a]=0;}
+    }
+    /* The boss waits for a player to walk in ($84:B3FF). */
+    if(!waiting && boss && g_ram[boss] && g_ram[boss+10]==3 && g_ram[boss+1]==2 && !g_ram[boss+2] && !g_ram[boss+3] &&
+       g_ram[0xc16]==0 && !MmxCoopGetState().scene_owner) {
+      const size_t cap=2u*1024u*1024u;uint8_t *snapshot=malloc(cap);check(snapshot!=NULL,"arena wait snapshot allocates");
+      size_t n=RtlSaveSnapshotToMemory(snapshot,cap);check(n>0,"waiting boss snapshots");
+      eagle_putword(g_ram+0x1d386,2850);coop_frames(1,0,0);
+      check(eagle_word(g_ram+0x1d384)==eagle_word(g_ram+0x1e5e) && eagle_word(g_ram+0x1d386)==5376,
+          "limits recorded while the camera still slides become the stage's own before the fight");
+      check(RtlLoadSnapshotFromMemory(snapshot,n),"restore waiting boss after limit control");
+      s=MmxCoopGetState();unsigned out=s.anchor;
+      eagle_putword(s.players[out].body+5,2880);eagle_putword(s.players[out].body+8,943);
+      eagle_putword(s.players[out^1].body+5,3064);eagle_putword(s.players[out^1].body+8,943);
+      MmxCoopSetState(&s);MmxCoopSelect(g_ram,out);eagle_putword(g_ram+0xbad,2880);eagle_putword(g_ram+0xbb0,943);
+      MmxCoopFrameTick(g_ram);s=MmxCoopGetState();
+      check(s.anchor==(out^1) && s.scene_owner==(out^1)+1,"a shut gate gives the world to the player inside and beams the other over");
+      check(RtlLoadSnapshotFromMemory(snapshot,n),"restore waiting boss after gate control");free(snapshot);waiting=true;
     }
     if(!controls && g_ram[0xc16] && eagle_word(g_ram+0x1e5e)==3072 && eagle_word(g_ram+0x1e60)==3072) {
       const size_t cap=2u*1024u*1024u;uint8_t *snapshot=malloc(cap);check(snapshot!=NULL,"arena control snapshot allocates");
@@ -108,5 +125,6 @@ static void coop_arena_transport_checks(const char *assets) {
   check(MmxRendererDraw(picture,g_mmx_custom_view,false) && !memcmp(actual,g_ram,0x20000),"adaptive arena drawing preserves native gameplay memory");free(picture);
   free(start);free(expected);free(actual);
   owner_wide_image("sealed-arena-return");
+  check(waiting,"the boss was seen waiting for a player");
   puts("NATIVE SEALED ARENA TRANSFER CHECKS PASSED");
 }
