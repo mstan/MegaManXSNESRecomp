@@ -43,7 +43,7 @@
   "settings": [
     {
       "id": "start", "label": "Play opens", "in": "args",
-      "help": "The game's own launcher has the mods (Zero, co-op, Boss Rush, widescreen), online play and controls. Ctrl+L or Select+L3 opens it during play too.",
+      "help": "The game's own launcher has the mods (such as Zero and co-op), online play and controls. Ctrl+L or Select+L3 opens it during play too.",
       "choices": [
         { "label": "The game", "args": [] },
         { "label": "The game's own launcher", "args": ["--launcher"] }
@@ -73,7 +73,7 @@
     },
     {
       "id": "aspect", "label": "Picture shape", "group": "Picture",
-      "help": "4:3 is how a TV showed it. Widescreen is a mod, in the game's own launcher.",
+      "help": "The shape of the pixels: 4:3 is how a TV showed them. Widescreen is separate, and on unless you turn it off under Mods in the game's own launcher.",
       "choices": [
         { "label": "4:3", "set": { "Graphics/DisplayAspect": "4:3" } },
         { "label": "8:7", "set": { "Graphics/DisplayAspect": "8:7" } },
