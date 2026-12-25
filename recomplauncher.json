@@ -28,9 +28,10 @@
     }
   ],
   "start": {
-    "program": ["MegaManXSNESRecomp.exe", "Run.sh"],
+    "program": ["MegaManXSNESRecomp.exe", "Mega Man X.AppImage", "Run.sh"],
     "args": ["--game={input:game}", "--x3-rom={input:x3}", "--x2-rom={input:x2}"],
-    "env": { "SNESRECOMP_COVERAGE_DIR": "{data}/coverage" }
+    "env": { "SNESRECOMP_COVERAGE_DIR": "{data}/coverage" },
+    "opens": "game"
   },
   "config": [
     {
