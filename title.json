@@ -11,6 +11,10 @@
   "payload": [
     {
       "source": "title",
+      "path": "recomplauncher.json"
+    },
+    {
+      "source": "title",
       "path": "assets/project-zero/NOTICE.txt",
       "destination": "licenses/project-zero/NOTICE.txt"
     },

@@ -1,0 +1,138 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "mstan/MegaManXSNESRecomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Mega Man X (USA) (Rev 1) ROM (.sfc or .smc)",
+      "help": "Only the USA Rev 1 (v1.1) release works, unpacked and unpatched. A copier header is fine.",
+      "formats": [{ "type": "file", "extensions": ["sfc", "smc"] }],
+      "dumps": [{ "name": "USA (Rev 1)", "size": 1572864, "crc32": "ded53c64" }]
+    },
+    {
+      "id": "x3",
+      "label": "Your Mega Man X3 (USA) ROM (.sfc or .smc)",
+      "help": "Only for the mods that use it: Saber Zero, X3 Zero, X3 weapons and X3 armor. Turn them on in the game's own launcher.",
+      "role": "other",
+      "optional": true,
+      "formats": [{ "type": "file", "extensions": ["sfc", "smc"] }]
+    },
+    {
+      "id": "x2",
+      "label": "Your Mega Man X2 (USA) ROM (.sfc or .smc)",
+      "help": "Only for the X2 weapons and X2 armor mods. Turn them on in the game's own launcher.",
+      "role": "other",
+      "optional": true,
+      "formats": [{ "type": "file", "extensions": ["sfc", "smc"] }]
+    }
+  ],
+  "start": {
+    "program": ["MegaManXSNESRecomp.exe", "Mega Man X.AppImage", "Run.sh"],
+    "args": ["--game={input:game}", "--x3-rom={input:x3}", "--x2-rom={input:x2}"],
+    "env": { "SNESRECOMP_COVERAGE_DIR": "{data}/coverage" },
+    "opens": "game"
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [{ "path": "{data}/config.ini" }],
+      "ensure": { "Graphics/NewRenderer": "1", "Graphics/NoSpriteLimits": "1", "Graphics/WindowScale": "3" }
+    }
+  ],
+  "settings": [
+    {
+      "id": "window", "label": "Window", "group": "Picture",
+      "choices": [
+        { "label": "Windowed", "set": { "Graphics/Fullscreen": "0" } },
+        { "label": "Borderless fullscreen", "set": { "Graphics/Fullscreen": "1" } },
+        { "label": "Exclusive fullscreen", "set": { "Graphics/Fullscreen": "2" } }
+      ],
+      "defaults": { "Graphics/Fullscreen": "0" }
+    },
+    {
+      "id": "scale", "label": "Window size", "group": "Picture",
+      "help": "How many times the console's own picture size.",
+      "choices": [
+        { "label": "2x", "set": { "Graphics/WindowScale": "2" } },
+        { "label": "3x", "set": { "Graphics/WindowScale": "3" } },
+        { "label": "4x", "set": { "Graphics/WindowScale": "4" } },
+        { "label": "5x", "set": { "Graphics/WindowScale": "5" } },
+        { "label": "6x", "set": { "Graphics/WindowScale": "6" } }
+      ],
+      "defaults": { "Graphics/WindowScale": "3", "Graphics/Fullscreen": "0" },
+      "when": { "Graphics/Fullscreen": "0" }
+    },
+    {
+      "id": "aspect", "label": "Picture shape", "group": "Picture",
+      "help": "The shape of the pixels: 4:3 is how a TV showed them. Widescreen is separate, and on unless you turn it off under Mods in the game's own launcher.",
+      "choices": [
+        { "label": "4:3", "set": { "Graphics/DisplayAspect": "4:3" } },
+        { "label": "8:7", "set": { "Graphics/DisplayAspect": "8:7" } },
+        { "label": "Square pixels", "set": { "Graphics/DisplayAspect": "1:1" } }
+      ],
+      "defaults": { "Graphics/DisplayAspect": "4:3" }
+    },
+    {
+      "id": "filter", "label": "Smoothing", "group": "Picture",
+      "help": "Softens the edges of the pixels.",
+      "choices": [
+        { "label": "Off", "set": { "Graphics/LinearFiltering": "0" } },
+        { "label": "On", "set": { "Graphics/LinearFiltering": "1" } }
+      ],
+      "defaults": { "Graphics/LinearFiltering": "0" }
+    },
+    {
+      "id": "integer", "label": "Whole-number scaling", "group": "Picture",
+      "help": "Makes every pixel the same size, with a border where the picture doesn't fill the screen.",
+      "choices": [
+        { "label": "Off", "set": { "Graphics/IntegerScaling": "0" } },
+        { "label": "On", "set": { "Graphics/IntegerScaling": "1" } }
+      ],
+      "defaults": { "Graphics/IntegerScaling": "0" }
+    },
+    {
+      "id": "vsync", "label": "VSync", "group": "Picture",
+      "help": "Stops tearing by waiting for the screen's refresh.",
+      "choices": [
+        { "label": "On", "set": { "Graphics/VSync": "1" } },
+        { "label": "Adaptive", "set": { "Graphics/VSync": "adaptive" } },
+        { "label": "Off", "set": { "Graphics/VSync": "0" } }
+      ],
+      "defaults": { "Graphics/VSync": "1" }
+    },
+    {
+      "id": "volume", "label": "Volume", "group": "Sound",
+      "slider": { "key": "Sound/Volume", "min": 0, "max": 100, "step": 5, "format": "%g" },
+      "defaults": { "Sound/Volume": "100" }
+    }
+  ],
+  "saves": [
+    "{data}/saves",
+    "{data}/mmx-password.srm",
+    "{data}/mmx-boss-rush-score.dat",
+    "{data}/config.ini",
+    "{data}/keybinds.ini",
+    "{data}/mods/preloaded/state.toml",
+    "{data}/keyboard-profiles"
+  ],
+  "folders": {
+    "saves": [{ "path": "{data}/saves" }],
+    "mods": [{ "path": "{data}/mods/preloaded/packages" }],
+    "screenshots": [{ "path": "{data}/screenshots" }],
+    "logs": [
+      { "path": "{install}/logs", "if": "{install}/MegaManXSNESRecomp.exe" },
+      { "path": "{data}/logs" }
+    ]
+  },
+  "actions": [
+    { "id": "saves", "label": "Open Saves Folder", "open": "saves" },
+    { "id": "screenshots", "label": "Open Screenshots Folder", "open": "screenshots" },
+    { "id": "mods", "label": "Open Mods Folder", "help": "Turn mods on, and add a .snesmod file, in the game's own launcher. Ctrl+L or Select+L3 opens it during play.", "open": "mods" }
+  ],
+  "exit_codes": {
+    "20": "That isn't the Mega Man X (USA) (Rev 1) ROM. Pick your copy again on the game's page. It has to be the .sfc or .smc file itself, not a zip.",
+    "21": "The game couldn't write to its data folder. Check that the drive isn't full or read-only, then try again."
+  }
+}

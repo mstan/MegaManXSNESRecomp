@@ -1,5 +1,5 @@
 #include "mod_runtime.h"
-#include "host_paths.h"
+#include "mmx_launcher_data.h"
 #include "recomp_launcher.h"
 #include "snes/interp_bridge.h"
 #include "mmx_renderer.h"
@@ -262,7 +262,7 @@ static int prepare(const char *package, const char *feature, unsigned game, int 
     return 0;
   }
   snprintf(leaf,sizeof(leaf),"cache/mmx-source/x%u-%s.bin",game,zero?"zero-v7":"weapons-v5");
-  if (!snesrecomp_exe_dir_path(leaf,path,4096)) return 0;
+  if (!MmxHostDataPath(leaf,path,4096)) return 0;
   if (MmxSourceAssetsBuild(resource.path,game,zero,path,error,sizeof(error))) return 1;
   fprintf(stderr,"[mmx-source] %s\n",error);
   SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Cannot prepare Mega Man mod",error,NULL);

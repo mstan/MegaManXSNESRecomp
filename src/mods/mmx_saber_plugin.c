@@ -1,7 +1,7 @@
 #include "mod_runtime.h"
 #include "mod_audio.h"
 #include "common_rtl.h"
-#include "host_paths.h"
+#include "mmx_launcher_data.h"
 #include "recomp_launcher.h"
 #include "mmx_source_assets.h"
 #include "saber/mmx_saber_assets.h"
@@ -154,7 +154,7 @@ static int cache_path(const char *name, char path[4096]) {
   }
   written = snprintf(leaf, sizeof(leaf), "cache/mmx-source/%s", name);
   return written >= 0 && (size_t)written < sizeof(leaf) &&
-      snesrecomp_exe_dir_path(leaf, path, 4096);
+      MmxHostDataPath(leaf, path, 4096);
 }
 
 /* The X3 ROM is the character feature's own resource (Add Zero or Co-op). */

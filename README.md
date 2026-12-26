@@ -1,5 +1,7 @@
 # Mega Man X Recompiled
 
+<a href="https://recomplauncher.com/game/megamanxsnesrecomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 ## Windows frame composition
 
 The pinned shared framework uses cached HLE frame composition by default on
