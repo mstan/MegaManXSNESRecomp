@@ -29,7 +29,7 @@ set(_saber_wave_test_cache_dir "${_saber_cache_dir}")
 file(GLOB _saber_sfx_inputs CONFIGURE_DEPENDS
     "${_saber_sfx_source_dir}/*.ogg")
 
-if(NOT ANDROID)
+if(NOT CMAKE_CROSSCOMPILING)
 add_executable(mmx_saber_sfx_convert
     "${_saber_sfx_converter_source}" "${_saber_sfx_codec_source}"
     "${_saber_sfx_vorbis_source}")
@@ -49,7 +49,7 @@ if(NOT (EXISTS "${_saber_sfx_source_dir}/saber_1.ogg" AND
         EXISTS "${_saber_sfx_source_dir}/saber_3.ogg" AND _saber_sfx_inputs))
     message(FATAL_ERROR "Saber Zero sound sources missing from ${_saber_sfx_source_dir}")
 endif()
-if(ANDROID)
+if(CMAKE_CROSSCOMPILING)
     set(MMX_SABER_SFX_CACHE "" CACHE FILEPATH "Host-generated Saber Zero sound cache")
     if(NOT EXISTS "${MMX_SABER_SFX_CACHE}")
         message(FATAL_ERROR "Set MMX_SABER_SFX_CACHE to the verified host-generated cache")
@@ -77,7 +77,7 @@ if(NOT (EXISTS "${_saber_source_dir}" AND _saber_donor_files AND
         EXISTS "${_saber_manifest}" AND EXISTS "${_ride_manifest}"))
     message(FATAL_ERROR "Saber Zero donor sprites or manifests missing from ${_saber_source_dir}")
 endif()
-if(ANDROID)
+if(CMAKE_CROSSCOMPILING)
     get_filename_component(_android_host_cache "${MMX_SABER_SFX_CACHE}" DIRECTORY)
     foreach(_cache saber-v1.bin ride-zero-v1.bin)
         if(NOT EXISTS "${_android_host_cache}/${_cache}")
