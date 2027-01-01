@@ -117,6 +117,11 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_features(mmx_project_zero_pack PRIVATE cxx_std_17)
 endif()
 
+if(SNESRECOMP_SDL_CONSOLE AND RECOMP_CONSOLE STREQUAL "psp")
+    set_property(SOURCE src/main.c APPEND PROPERTY COMPILE_DEFINITIONS
+        MMX_DESKTOP_ENTRY=SDL_main)
+endif()
+
 function(add_mmx_variant TARGET GEN_DIR CFG_DIR)
     if(SNESRECOMP_SELECTED_EXECUTABLE AND NOT SNESRECOMP_SELECTED_EXECUTABLE STREQUAL TARGET)
         return()
